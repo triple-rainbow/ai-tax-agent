@@ -1,11 +1,18 @@
 {
   "taxYear": 2025,
   "standardDeduction": {
-    "single": 15000,
-    "married-filing-jointly": 30000,
-    "married-filing-separately": 15000,
-    "head-of-household": 22500,
-    "qualifying-surviving-spouse": 30000
+    "single": 15750,
+    "married-filing-jointly": 31500,
+    "married-filing-separately": 15750,
+    "head-of-household": 23625,
+    "qualifying-surviving-spouse": 31500
+  },
+  "additionalStandardDeduction": {
+    "single": 2000,
+    "head-of-household": 2000,
+    "married-filing-jointly": 1600,
+    "married-filing-separately": 1600,
+    "qualifying-surviving-spouse": 1600
   },
   "brackets": {
     "single": [
@@ -114,7 +121,7 @@
     }
   },
   "childTaxCredit": {
-    "amount": 2000,
+    "amount": 2200,
     "refundableAmount": 1700,
     "phaseoutThreshold": {
       "single": 200000,

@@ -26,6 +26,8 @@ export const PersonInfoSchema = z.object({
   ssn: z.string(),
   dateOfBirth: z.string(),
   address: AddressSchema,
+  isOver65: z.boolean().optional(),
+  isBlind: z.boolean().optional(),
 });
 
 export type PersonInfo = z.infer<typeof PersonInfoSchema>;

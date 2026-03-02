@@ -66,21 +66,21 @@ describe('E2E: W-2 single filer', () => {
     expect(result.forms.some(f => f.formId === '1040')).toBe(true);
     expect(result.summary).toBeTruthy();
 
-    // Taxable income = 75000 - 15000 (standard deduction) = 60000
+    // Taxable income = 75000 - 15750 (standard deduction) = 59250
     const form1040 = result.forms.find(f => f.formId === '1040')!;
     const taxableIncome = form1040.lineItems.find(l => l.line === '1040.line15');
-    expect(taxableIncome?.value).toBe(60000);
+    expect(taxableIncome?.value).toBe(59250);
 
-    // Tax on $60,000 single:
+    // Tax on $59,250 single:
     // 10% on 11925 = 1192.50
     // 12% on 36550 = 4386.00
-    // 22% on 11525 = 2535.50
-    // Total = 8114.00
+    // 22% on 10775 = 2370.50
+    // Total = 7949.00
     const tax = form1040.lineItems.find(l => l.line === '1040.line16');
-    expect(tax?.value).toBeCloseTo(8114);
+    expect(tax?.value).toBeCloseTo(7949);
 
-    // Refund = 12000 - 8114 = 3886
-    expect(result.totalRefundOrOwed).toBeCloseTo(3886);
+    // Refund = 12000 - 7949 = 4051
+    expect(result.totalRefundOrOwed).toBeCloseTo(4051);
   });
 });
 
@@ -115,13 +115,13 @@ describe('E2E: married filing jointly with two W-2s', () => {
     const wages = form1040.lineItems.find(l => l.line === '1040.line1a');
     expect(wages?.value).toBe(150000);
 
-    // MFJ standard deduction = 30000
+    // MFJ standard deduction = 31500
     const deduction = form1040.lineItems.find(l => l.line === '1040.line12');
-    expect(deduction?.value).toBe(30000);
+    expect(deduction?.value).toBe(31500);
 
-    // Taxable income = 150000 - 30000 = 120000
+    // Taxable income = 150000 - 31500 = 118500
     const taxableIncome = form1040.lineItems.find(l => l.line === '1040.line15');
-    expect(taxableIncome?.value).toBe(120000);
+    expect(taxableIncome?.value).toBe(118500);
 
     // Total withholding = 14000 + 10000 = 24000
     expect(result.totalWithheld).toBe(24000);
