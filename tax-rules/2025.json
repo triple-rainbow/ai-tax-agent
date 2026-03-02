@@ -43,6 +43,15 @@
       { "rate": 0.32, "min": 197301, "max": 250500 },
       { "rate": 0.35, "min": 250501, "max": 626350 },
       { "rate": 0.37, "min": 626351, "max": null }
+    ],
+    "qualifying-surviving-spouse": [
+      { "rate": 0.10, "min": 0, "max": 23850 },
+      { "rate": 0.12, "min": 23851, "max": 96950 },
+      { "rate": 0.22, "min": 96951, "max": 206700 },
+      { "rate": 0.24, "min": 206701, "max": 394600 },
+      { "rate": 0.32, "min": 394601, "max": 501050 },
+      { "rate": 0.35, "min": 501051, "max": 751600 },
+      { "rate": 0.37, "min": 751601, "max": null }
     ]
   },
   "saltCap": 10000,

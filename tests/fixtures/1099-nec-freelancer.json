@@ -1,0 +1,18 @@
+[
+  {
+    "documentType": "1099-NEC",
+    "data": {
+      "payerName": "Client Alpha LLC",
+      "nonemployeeCompensation": 60000,
+      "federalWithheld": 0
+    }
+  },
+  {
+    "documentType": "1099-NEC",
+    "data": {
+      "payerName": "Client Beta Corp",
+      "nonemployeeCompensation": 25000,
+      "federalWithheld": 0
+    }
+  }
+]

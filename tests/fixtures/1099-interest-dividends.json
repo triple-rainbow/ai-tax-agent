@@ -1,0 +1,33 @@
+[
+  {
+    "documentType": "W-2",
+    "data": {
+      "employer": { "name": "Acme Corp", "ein": "12-3456789", "address": "456 Corporate Blvd, Chicago, IL 60601" },
+      "employee": { "name": "Jane Doe", "ssn": "123-45-6789", "address": "123 Main St, Springfield, IL 62701" },
+      "wages": 50000,
+      "federalWithheld": 8000,
+      "socialSecurityWages": 50000,
+      "socialSecurityTax": 3100,
+      "medicareWages": 50000,
+      "medicareTax": 725
+    }
+  },
+  {
+    "documentType": "1099-INT",
+    "data": {
+      "payerName": "First National Bank",
+      "interestIncome": 1500,
+      "federalWithheld": 0
+    }
+  },
+  {
+    "documentType": "1099-DIV",
+    "data": {
+      "payerName": "Vanguard Total Stock Market Fund",
+      "ordinaryDividends": 3000,
+      "qualifiedDividends": 2500,
+      "capitalGainDistributions": 500,
+      "federalWithheld": 0
+    }
+  }
+]

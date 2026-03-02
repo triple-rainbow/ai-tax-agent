@@ -1,0 +1,15 @@
+[
+  {
+    "documentType": "W-2",
+    "data": {
+      "employer": { "name": "Acme Corp", "ein": "12-3456789", "address": "456 Corporate Blvd, Chicago, IL 60601" },
+      "employee": { "name": "Jane Doe", "ssn": "123-45-6789", "address": "123 Main St, Springfield, IL 62701" },
+      "wages": 75000,
+      "federalWithheld": 12000,
+      "socialSecurityWages": 75000,
+      "socialSecurityTax": 4650,
+      "medicareWages": 75000,
+      "medicareTax": 1087.50
+    }
+  }
+]

@@ -71,7 +71,11 @@ export async function runPipeline(workspacePath: string): Promise<void> {
   for (const file of docFiles) {
     console.log(`Parsing: ${path.basename(file)}`);
     const result = await parseDocument(llm, file);
-    parsedDocs.push(result);
+    parsedDocs.push({
+      documentType: result.documentType,
+      data: result.data as Record<string, any>,
+      validationErrors: result.validationErrors,
+    });
   }
 
   // 4. Stage 2: Normalize + Q&A

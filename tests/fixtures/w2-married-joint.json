@@ -1,0 +1,28 @@
+[
+  {
+    "documentType": "W-2",
+    "data": {
+      "employer": { "name": "Acme Corp", "ein": "12-3456789", "address": "456 Corporate Blvd, Chicago, IL 60601" },
+      "employee": { "name": "Jane Doe", "ssn": "123-45-6789", "address": "123 Main St, Springfield, IL 62701" },
+      "wages": 85000,
+      "federalWithheld": 14000,
+      "socialSecurityWages": 85000,
+      "socialSecurityTax": 5270,
+      "medicareWages": 85000,
+      "medicareTax": 1232.50
+    }
+  },
+  {
+    "documentType": "W-2",
+    "data": {
+      "employer": { "name": "Beta Inc", "ein": "98-7654321", "address": "789 Industry Ave, Springfield, IL 62702" },
+      "employee": { "name": "John Doe", "ssn": "987-65-4321", "address": "123 Main St, Springfield, IL 62701" },
+      "wages": 65000,
+      "federalWithheld": 10000,
+      "socialSecurityWages": 65000,
+      "socialSecurityTax": 4030,
+      "medicareWages": 65000,
+      "medicareTax": 942.50
+    }
+  }
+]
