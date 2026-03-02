@@ -1,0 +1,159 @@
+import type { LLMProvider } from '../llm/provider.js';
+import type { TaxpayerProfile, FilingStatus } from '../models/taxpayer-profile.js';
+import { buildInitialProfile, type ParsedDocument, type PartialProfile } from './profile-builder.js';
+import { generateQuestions } from './questions.js';
+import { compareFilingStatuses, compareDeductionStrategies } from './optimizer.js';
+
+export { buildInitialProfile, type ParsedDocument, type PartialProfile } from './profile-builder.js';
+export { generateQuestions, type Question } from './questions.js';
+export { compareFilingStatuses, compareDeductionStrategies } from './optimizer.js';
+export type { FilingStatusOption, DeductionOption } from './optimizer.js';
+
+type AskUser = (question: string, choices?: string[]) => Promise<string>;
+
+/**
+ * Determines which filing statuses a taxpayer is eligible for.
+ */
+function getEligibleStatuses(profile: PartialProfile): FilingStatus[] {
+  const hasSpouse = !!profile.spouse;
+  if (hasSpouse) {
+    return ['married-filing-jointly', 'married-filing-separately'];
+  }
+  // Single filer — could be single or head-of-household
+  return ['single', 'head-of-household'];
+}
+
+/**
+ * Parses an address string into structured format.
+ * Expects "street, city, state zip" format.
+ */
+function parseAddress(input: string): { street: string; city: string; state: string; zip: string } {
+  const parts = input.split(',').map(s => s.trim());
+  if (parts.length >= 3) {
+    const stateZip = parts[parts.length - 1].split(/\s+/);
+    return {
+      street: parts.slice(0, parts.length - 2).join(', '),
+      city: parts[parts.length - 2],
+      state: stateZip[0] || '',
+      zip: stateZip[1] || '',
+    };
+  }
+  // Fallback: treat the whole thing as a street
+  return { street: input, city: '', state: '', zip: '' };
+}
+
+/**
+ * Orchestrates the full normalization pipeline:
+ * 1. Build initial profile from parsed documents
+ * 2. Ask user for missing fields
+ * 3. If multiple filing statuses eligible, run optimizer and ask user
+ * 4. Run deduction optimizer and ask user
+ * 5. Return finalized TaxpayerProfile
+ */
+export async function normalizeProfile(
+  parsedDocs: ParsedDocument[],
+  llm: LLMProvider,
+  askUser: AskUser,
+): Promise<TaxpayerProfile> {
+  // Step 1: Build initial profile
+  const partial = buildInitialProfile(parsedDocs);
+
+  // Step 2: Generate questions and ask user for missing fields
+  const questions = await generateQuestions(partial.missingFields, llm);
+
+  for (const q of questions) {
+    const answer = await askUser(q.question, q.choices);
+
+    // Apply answer to the partial profile
+    switch (q.field) {
+      case 'filingStatus':
+        partial.filingStatus = answer;
+        break;
+      case 'taxpayer.address':
+        if (!partial.taxpayer) partial.taxpayer = {};
+        partial.taxpayer.address = parseAddress(answer);
+        break;
+      case 'taxpayer.dateOfBirth':
+        if (!partial.taxpayer) partial.taxpayer = {};
+        partial.taxpayer.dateOfBirth = answer;
+        break;
+      case 'taxpayer.firstName':
+        if (!partial.taxpayer) partial.taxpayer = {};
+        partial.taxpayer.firstName = answer;
+        break;
+      case 'taxpayer.lastName':
+        if (!partial.taxpayer) partial.taxpayer = {};
+        partial.taxpayer.lastName = answer;
+        break;
+      case 'taxpayer.ssn':
+        if (!partial.taxpayer) partial.taxpayer = {};
+        partial.taxpayer.ssn = answer;
+        break;
+      case 'taxpayer': {
+        const nameParts = answer.trim().split(/\s+/);
+        partial.taxpayer = {
+          firstName: nameParts[0] || '',
+          lastName: nameParts.slice(1).join(' ') || '',
+        };
+        break;
+      }
+      default:
+        break;
+    }
+  }
+
+  // Step 3: If multiple filing statuses are eligible, run optimizer
+  const eligibleStatuses = getEligibleStatuses(partial);
+  if (eligibleStatuses.length > 1 && !partial.filingStatus) {
+    const comparison = compareFilingStatuses(partial as any, eligibleStatuses);
+    const statusChoices = comparison.map(
+      opt => `${opt.filingStatus} (tax: $${opt.totalTax.toLocaleString()}, ${opt.totalRefundOrOwed >= 0 ? 'refund' : 'owed'}: $${Math.abs(opt.totalRefundOrOwed).toLocaleString()})`,
+    );
+    const answer = await askUser(
+      'Based on our analysis, here are your filing status options ranked by lowest tax. Which do you prefer?',
+      statusChoices,
+    );
+    // Extract filing status from the answer
+    const chosen = comparison.find(opt => answer.includes(opt.filingStatus));
+    partial.filingStatus = chosen?.filingStatus ?? eligibleStatuses[0];
+  }
+
+  // Step 4: Run deduction optimizer if itemized data exists
+  const profileForDeductions = {
+    ...partial,
+    filingStatus: partial.filingStatus ?? 'single',
+    taxpayer: partial.taxpayer ?? { firstName: '', lastName: '', ssn: '', dateOfBirth: '', address: { street: '', city: '', state: '', zip: '' } },
+  } as TaxpayerProfile & { deductions: { itemized?: Record<string, number> } };
+
+  const hasItemizedData = (partial.deductions as any)?.itemized;
+  if (hasItemizedData) {
+    const deductionOptions = compareDeductionStrategies(profileForDeductions);
+    const deductionChoices = deductionOptions.map(
+      opt => `${opt.strategy} (tax: $${opt.totalTax.toLocaleString()}, ${opt.totalRefundOrOwed >= 0 ? 'refund' : 'owed'}: $${Math.abs(opt.totalRefundOrOwed).toLocaleString()})`,
+    );
+    const answer = await askUser(
+      'Here are your deduction options ranked by lowest tax:',
+      deductionChoices,
+    );
+    const chosen = deductionOptions.find(opt => answer.includes(opt.strategy));
+    if (chosen?.strategy === 'itemized') {
+      (partial as any).deductions = {
+        strategy: 'itemized',
+        itemized: hasItemizedData,
+      };
+    } else {
+      partial.deductions = { strategy: 'standard' };
+    }
+  }
+
+  // Step 5: Return finalized profile
+  return {
+    taxYear: partial.taxYear,
+    filingStatus: (partial.filingStatus ?? 'single') as FilingStatus,
+    taxpayer: partial.taxpayer as any,
+    spouse: partial.spouse as any,
+    dependents: partial.dependents ?? [],
+    income: partial.income,
+    deductions: partial.deductions as any,
+  } as TaxpayerProfile;
+}
