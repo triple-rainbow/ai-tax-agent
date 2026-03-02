@@ -1,0 +1,227 @@
+import type { TaxpayerProfile, FilingStatus } from '../models/taxpayer-profile.js';
+import type { FormResult } from '../models/tax-result.js';
+import { calculateBracketTax, normalizeBrackets, lineItem, type TaxBracket } from './utils.js';
+import taxRules from '../../tax-rules/2025.json' with { type: 'json' };
+
+interface Form1040Deps {
+  scheduleA: FormResult;
+  scheduleB: FormResult;
+  scheduleC: FormResult;
+  scheduleD: FormResult;
+  schedule1: FormResult;
+}
+
+function getLine(form: FormResult, line: string): number {
+  return form.lineItems.find(l => l.line === line)?.value ?? 0;
+}
+
+function getBrackets(filingStatus: FilingStatus): TaxBracket[] {
+  const raw = taxRules.brackets[filingStatus] as Array<{ rate: number; min: number; max: number | null }>;
+  return normalizeBrackets(raw);
+}
+
+function getCapGainsBrackets(filingStatus: FilingStatus): TaxBracket[] {
+  const raw = taxRules.capitalGains.thresholds[filingStatus] as Array<{ rate: number; min: number; max: number | null }>;
+  return normalizeBrackets(raw);
+}
+
+function getStandardDeduction(filingStatus: FilingStatus): number {
+  return taxRules.standardDeduction[filingStatus];
+}
+
+/**
+ * Qualified Dividends and Capital Gain Tax Worksheet.
+ * Taxes qualified dividends and net long-term capital gains at preferential rates
+ * (0%, 15%, 20%) instead of ordinary income rates.
+ *
+ * Returns the computed tax (to be used as line 16).
+ */
+function qualifiedDividendsCapGainWorksheet(
+  taxableIncome: number,
+  qualifiedDividends: number,
+  capitalGain: number,
+  filingStatus: FilingStatus,
+): number {
+  // 1. Taxable income
+  const line1 = taxableIncome;
+  // 2. Qualified dividends
+  const line2 = qualifiedDividends;
+  // 3. Capital gain (only if positive)
+  const line3 = Math.max(0, capitalGain);
+  // 4. Sum of lines 2 + 3
+  const line4 = line2 + line3;
+  // 5. Ordinary income portion (taxable income minus preferential income, min 0)
+  const line5 = Math.max(0, line1 - line4);
+
+  // Tax on ordinary income portion using regular brackets
+  const ordinaryTax = calculateBracketTax(line5, getBrackets(filingStatus));
+
+  // Tax on preferential income using capital gains brackets
+  // The preferential income is taxed based on taxable income thresholds
+  const capGainsBrackets = getCapGainsBrackets(filingStatus);
+
+  // The capital gains brackets apply to the full taxable income to determine
+  // which rate applies, but we only tax the preferential portion.
+  // We need to figure out where in the cap gains brackets the preferential income falls.
+  // The preferential income "sits on top of" the ordinary income.
+  const preferentialTax = calculateCapGainsTax(line5, line4, capGainsBrackets);
+
+  return Math.round((ordinaryTax + preferentialTax) * 100) / 100;
+}
+
+/**
+ * Calculates capital gains tax on the preferential income portion.
+ * The preferential income sits on top of the ordinary income in the bracket structure.
+ * @param ordinaryIncome - the non-preferential portion
+ * @param preferentialIncome - qualified dividends + LTCG
+ * @param brackets - capital gains rate brackets
+ */
+function calculateCapGainsTax(
+  ordinaryIncome: number,
+  preferentialIncome: number,
+  brackets: TaxBracket[],
+): number {
+  if (preferentialIncome <= 0) return 0;
+
+  const totalIncome = ordinaryIncome + preferentialIncome;
+  let tax = 0;
+
+  for (const bracket of brackets) {
+    if (ordinaryIncome >= bracket.max) continue; // ordinary income fills this bracket entirely
+    if (totalIncome <= bracket.min) break; // haven't reached this bracket yet
+
+    const bracketMax = bracket.max === null ? Infinity : bracket.max;
+    const start = Math.max(bracket.min, ordinaryIncome);
+    const end = Math.min(totalIncome, bracketMax);
+    const taxableInBracket = Math.max(0, end - start);
+    tax += taxableInBracket * bracket.rate;
+  }
+
+  return tax;
+}
+
+/**
+ * Form 1040: U.S. Individual Income Tax Return
+ */
+export function calculateForm1040(profile: TaxpayerProfile, deps: Form1040Deps): FormResult {
+  const items = [];
+  const filingStatus = profile.filingStatus;
+
+  // --- Income ---
+
+  // Line 1a: Wages, salaries, tips (W-2 Box 1)
+  const totalWages = profile.income.wages.reduce((sum, w) => sum + w.wages, 0);
+  items.push(lineItem('1040.line1a', totalWages, 'Wages, salaries, tips'));
+
+  // Line 2a: Tax-exempt interest (not implemented, 0)
+  items.push(lineItem('1040.line2a', 0, 'Tax-exempt interest'));
+
+  // Line 2b: Taxable interest (from Schedule B line 4)
+  const taxableInterest = getLine(deps.scheduleB, 'scheduleB.line4');
+  items.push(lineItem('1040.line2b', taxableInterest, 'Taxable interest'));
+
+  // Line 3a: Qualified dividends (from Schedule B)
+  const qualifiedDividends = getLine(deps.scheduleB, 'scheduleB.qualifiedDividends');
+  items.push(lineItem('1040.line3a', qualifiedDividends, 'Qualified dividends'));
+
+  // Line 3b: Ordinary dividends (from Schedule B line 6)
+  const ordinaryDividends = getLine(deps.scheduleB, 'scheduleB.line6');
+  items.push(lineItem('1040.line3b', ordinaryDividends, 'Ordinary dividends'));
+
+  // Line 7: Capital gain/loss (from Schedule D line 21)
+  const capitalGainLoss = getLine(deps.scheduleD, 'scheduleD.line21');
+  if (capitalGainLoss !== 0 || deps.scheduleD.lineItems.length > 0) {
+    items.push(lineItem('1040.line7', capitalGainLoss, 'Capital gain (loss)'));
+  }
+
+  // Line 8: Other income (from Schedule 1 line 10)
+  const otherIncome = getLine(deps.schedule1, 'schedule1.line10');
+  if (otherIncome !== 0) {
+    items.push(lineItem('1040.line8', otherIncome, 'Other income (Schedule 1, line 10)'));
+  }
+
+  // Line 9: Total income
+  const totalIncome = totalWages + taxableInterest + ordinaryDividends + capitalGainLoss + otherIncome;
+  items.push(lineItem('1040.line9', totalIncome, 'Total income'));
+
+  // Line 10: Adjustments (from Schedule 1 line 26)
+  const adjustments = getLine(deps.schedule1, 'schedule1.line26');
+  if (adjustments !== 0) {
+    items.push(lineItem('1040.line10', adjustments, 'Adjustments to income (Schedule 1, line 26)'));
+  }
+
+  // Line 11: AGI
+  const agi = totalIncome - adjustments;
+  items.push(lineItem('1040.line11', agi, 'Adjusted gross income (AGI)'));
+
+  // Line 12: Standard or itemized deduction
+  let deduction: number;
+  if (profile.deductions.strategy === 'itemized') {
+    deduction = getLine(deps.scheduleA, 'scheduleA.line17');
+  } else {
+    deduction = getStandardDeduction(filingStatus);
+  }
+  items.push(lineItem('1040.line12', deduction, 'Deduction (standard or itemized)'));
+
+  // Line 13: Qualified business income deduction (0 for v1)
+  items.push(lineItem('1040.line13', 0, 'Qualified business income deduction'));
+
+  // Line 14: Total deductions
+  const totalDeductions = deduction; // + QBI deduction (0 for v1)
+  items.push(lineItem('1040.line14', totalDeductions, 'Total deductions'));
+
+  // Line 15: Taxable income (AGI - deductions, min 0)
+  const taxableIncome = Math.max(0, agi - totalDeductions);
+  items.push(lineItem('1040.line15', taxableIncome, 'Taxable income'));
+
+  // --- Line 16: Tax ---
+  // Determine which calculation method to use
+  const hasQualifiedDividends = qualifiedDividends > 0;
+  // Net long-term capital gain (positive only matters for worksheet)
+  const netLTCG = deps.scheduleD.lineItems.find(l => l.line === 'scheduleD.line15')?.value ?? 0;
+  const hasPositiveCapGain = capitalGainLoss > 0;
+
+  let tax: number;
+  if (hasQualifiedDividends || hasPositiveCapGain) {
+    // Use Qualified Dividends and Capital Gain Tax Worksheet
+    tax = qualifiedDividendsCapGainWorksheet(
+      taxableIncome,
+      qualifiedDividends,
+      // Use long-term capital gains only for preferential rate
+      Math.max(0, netLTCG),
+      filingStatus,
+    );
+  } else {
+    // Use bracket calculation (tax table approximation for <100k, exact for >=100k)
+    tax = calculateBracketTax(taxableIncome, getBrackets(filingStatus));
+  }
+  items.push(lineItem('1040.line16', tax, 'Tax'));
+
+  // Lines 17-23: Credits (skip for v1)
+
+  // Line 24: Total tax (= line 16 for v1, no credits)
+  items.push(lineItem('1040.line24', tax, 'Total tax'));
+
+  // --- Payments ---
+
+  // Line 25: Federal tax withheld
+  const w2Withheld = profile.income.wages.reduce((sum, w) => sum + w.federalWithheld, 0);
+  const interestWithheld = profile.income.interest.reduce((sum, i) => sum + (i.federalWithheld ?? 0), 0);
+  const dividendWithheld = profile.income.dividends.reduce((sum, d) => sum + (d.federalWithheld ?? 0), 0);
+  const seWithheld = profile.income.selfEmployment.reduce((sum, se) => sum + (se.federalWithheld ?? 0), 0);
+  const totalWithheld = w2Withheld + interestWithheld + dividendWithheld + seWithheld;
+  items.push(lineItem('1040.line25', totalWithheld, 'Federal tax withheld'));
+
+  // Line 33: Total payments
+  items.push(lineItem('1040.line33', totalWithheld, 'Total payments'));
+
+  // Line 34/37: Overpaid or Amount owed
+  const difference = totalWithheld - tax;
+  if (difference >= 0) {
+    items.push(lineItem('1040.line34', difference, 'Overpaid (refund)'));
+  } else {
+    items.push(lineItem('1040.line37', -difference, 'Amount you owe'));
+  }
+
+  return { formId: '1040', lineItems: items };
+}
