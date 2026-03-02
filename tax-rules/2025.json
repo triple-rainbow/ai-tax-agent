@@ -1,0 +1,118 @@
+{
+  "taxYear": 2025,
+  "standardDeduction": {
+    "single": 15000,
+    "married-filing-jointly": 30000,
+    "married-filing-separately": 15000,
+    "head-of-household": 22500,
+    "qualifying-surviving-spouse": 30000
+  },
+  "brackets": {
+    "single": [
+      { "rate": 0.10, "min": 0, "max": 11925 },
+      { "rate": 0.12, "min": 11926, "max": 48475 },
+      { "rate": 0.22, "min": 48476, "max": 103350 },
+      { "rate": 0.24, "min": 103351, "max": 197300 },
+      { "rate": 0.32, "min": 197301, "max": 250525 },
+      { "rate": 0.35, "min": 250526, "max": 626350 },
+      { "rate": 0.37, "min": 626351, "max": null }
+    ],
+    "married-filing-jointly": [
+      { "rate": 0.10, "min": 0, "max": 23850 },
+      { "rate": 0.12, "min": 23851, "max": 96950 },
+      { "rate": 0.22, "min": 96951, "max": 206700 },
+      { "rate": 0.24, "min": 206701, "max": 394600 },
+      { "rate": 0.32, "min": 394601, "max": 501050 },
+      { "rate": 0.35, "min": 501051, "max": 751600 },
+      { "rate": 0.37, "min": 751601, "max": null }
+    ],
+    "married-filing-separately": [
+      { "rate": 0.10, "min": 0, "max": 11925 },
+      { "rate": 0.12, "min": 11926, "max": 48475 },
+      { "rate": 0.22, "min": 48476, "max": 103350 },
+      { "rate": 0.24, "min": 103351, "max": 197300 },
+      { "rate": 0.32, "min": 197301, "max": 250525 },
+      { "rate": 0.35, "min": 250526, "max": 375800 },
+      { "rate": 0.37, "min": 375801, "max": null }
+    ],
+    "head-of-household": [
+      { "rate": 0.10, "min": 0, "max": 17000 },
+      { "rate": 0.12, "min": 17001, "max": 64850 },
+      { "rate": 0.22, "min": 64851, "max": 103350 },
+      { "rate": 0.24, "min": 103351, "max": 197300 },
+      { "rate": 0.32, "min": 197301, "max": 250500 },
+      { "rate": 0.35, "min": 250501, "max": 626350 },
+      { "rate": 0.37, "min": 626351, "max": null }
+    ]
+  },
+  "saltCap": 10000,
+  "socialSecurityWageBase": 176100,
+  "socialSecurityTaxRate": 0.062,
+  "medicareTaxRate": 0.0145,
+  "selfEmploymentTax": {
+    "socialSecurityRate": 0.124,
+    "medicareRate": 0.029,
+    "totalRate": 0.153
+  },
+  "additionalMedicareTax": {
+    "rate": 0.009,
+    "thresholds": {
+      "single": 200000,
+      "married-filing-jointly": 250000,
+      "married-filing-separately": 125000,
+      "head-of-household": 200000,
+      "qualifying-surviving-spouse": 250000
+    }
+  },
+  "netInvestmentIncomeTax": {
+    "rate": 0.038,
+    "thresholds": {
+      "single": 200000,
+      "married-filing-jointly": 250000,
+      "married-filing-separately": 125000,
+      "head-of-household": 200000,
+      "qualifying-surviving-spouse": 250000
+    }
+  },
+  "capitalGains": {
+    "rates": [0, 0.15, 0.20],
+    "thresholds": {
+      "single": [
+        { "rate": 0, "min": 0, "max": 48350 },
+        { "rate": 0.15, "min": 48351, "max": 533400 },
+        { "rate": 0.20, "min": 533401, "max": null }
+      ],
+      "married-filing-jointly": [
+        { "rate": 0, "min": 0, "max": 96700 },
+        { "rate": 0.15, "min": 96701, "max": 600050 },
+        { "rate": 0.20, "min": 600051, "max": null }
+      ],
+      "married-filing-separately": [
+        { "rate": 0, "min": 0, "max": 48350 },
+        { "rate": 0.15, "min": 48351, "max": 300025 },
+        { "rate": 0.20, "min": 300026, "max": null }
+      ],
+      "head-of-household": [
+        { "rate": 0, "min": 0, "max": 64750 },
+        { "rate": 0.15, "min": 64751, "max": 566700 },
+        { "rate": 0.20, "min": 566701, "max": null }
+      ],
+      "qualifying-surviving-spouse": [
+        { "rate": 0, "min": 0, "max": 96700 },
+        { "rate": 0.15, "min": 96701, "max": 600050 },
+        { "rate": 0.20, "min": 600051, "max": null }
+      ]
+    }
+  },
+  "childTaxCredit": {
+    "amount": 2000,
+    "refundableAmount": 1700,
+    "phaseoutThreshold": {
+      "single": 200000,
+      "married-filing-jointly": 400000,
+      "married-filing-separately": 200000,
+      "head-of-household": 200000,
+      "qualifying-surviving-spouse": 400000
+    }
+  }
+}
