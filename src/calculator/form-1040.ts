@@ -111,48 +111,48 @@ export function calculateForm1040(profile: TaxpayerProfile, deps: Form1040Deps):
 
   // Line 1a: Wages, salaries, tips (W-2 Box 1)
   const totalWages = profile.income.wages.reduce((sum, w) => sum + w.wages, 0);
-  items.push(lineItem('1040.line1a', totalWages, 'Wages, salaries, tips'));
+  items.push(lineItem('1040.line1a', totalWages, 'Wages, salaries, tips', ['W-2.wages']));
 
   // Line 2a: Tax-exempt interest (not implemented, 0)
   items.push(lineItem('1040.line2a', 0, 'Tax-exempt interest'));
 
   // Line 2b: Taxable interest (from Schedule B line 4)
   const taxableInterest = getLine(deps.scheduleB, 'scheduleB.line4');
-  items.push(lineItem('1040.line2b', taxableInterest, 'Taxable interest'));
+  items.push(lineItem('1040.line2b', taxableInterest, 'Taxable interest', ['scheduleB.line4']));
 
   // Line 3a: Qualified dividends (from Schedule B)
   const qualifiedDividends = getLine(deps.scheduleB, 'scheduleB.qualifiedDividends');
-  items.push(lineItem('1040.line3a', qualifiedDividends, 'Qualified dividends'));
+  items.push(lineItem('1040.line3a', qualifiedDividends, 'Qualified dividends', ['scheduleB.qualifiedDividends']));
 
   // Line 3b: Ordinary dividends (from Schedule B line 6)
   const ordinaryDividends = getLine(deps.scheduleB, 'scheduleB.line6');
-  items.push(lineItem('1040.line3b', ordinaryDividends, 'Ordinary dividends'));
+  items.push(lineItem('1040.line3b', ordinaryDividends, 'Ordinary dividends', ['scheduleB.line6']));
 
   // Line 7: Capital gain/loss (from Schedule D line 21)
   const capitalGainLoss = getLine(deps.scheduleD, 'scheduleD.line21');
   if (capitalGainLoss !== 0 || deps.scheduleD.lineItems.length > 0) {
-    items.push(lineItem('1040.line7', capitalGainLoss, 'Capital gain (loss)'));
+    items.push(lineItem('1040.line7', capitalGainLoss, 'Capital gain (loss)', ['scheduleD.line21']));
   }
 
   // Line 8: Other income (from Schedule 1 line 10)
   const otherIncome = getLine(deps.schedule1, 'schedule1.line10');
   if (otherIncome !== 0) {
-    items.push(lineItem('1040.line8', otherIncome, 'Other income (Schedule 1, line 10)'));
+    items.push(lineItem('1040.line8', otherIncome, 'Other income (Schedule 1, line 10)', ['schedule1.line10']));
   }
 
   // Line 9: Total income
   const totalIncome = totalWages + taxableInterest + ordinaryDividends + capitalGainLoss + otherIncome;
-  items.push(lineItem('1040.line9', totalIncome, 'Total income'));
+  items.push(lineItem('1040.line9', totalIncome, 'Total income', ['1040.line1a', '1040.line2b', '1040.line3b', '1040.line7', '1040.line8']));
 
   // Line 10: Adjustments (from Schedule 1 line 26)
   const adjustments = getLine(deps.schedule1, 'schedule1.line26');
   if (adjustments !== 0) {
-    items.push(lineItem('1040.line10', adjustments, 'Adjustments to income (Schedule 1, line 26)'));
+    items.push(lineItem('1040.line10', adjustments, 'Adjustments to income (Schedule 1, line 26)', ['schedule1.line26']));
   }
 
   // Line 11: AGI
   const agi = totalIncome - adjustments;
-  items.push(lineItem('1040.line11', agi, 'Adjusted gross income (AGI)'));
+  items.push(lineItem('1040.line11', agi, 'Adjusted gross income (AGI)', ['1040.line9', '1040.line10']));
 
   // Line 12: Standard or itemized deduction
   let deduction: number;
@@ -172,7 +172,7 @@ export function calculateForm1040(profile: TaxpayerProfile, deps: Form1040Deps):
 
   // Line 15: Taxable income (AGI - deductions, min 0)
   const taxableIncome = Math.max(0, agi - totalDeductions);
-  items.push(lineItem('1040.line15', taxableIncome, 'Taxable income'));
+  items.push(lineItem('1040.line15', taxableIncome, 'Taxable income', ['1040.line11', '1040.line14']));
 
   // --- Line 16: Tax ---
   // Determine which calculation method to use
@@ -195,12 +195,12 @@ export function calculateForm1040(profile: TaxpayerProfile, deps: Form1040Deps):
     // Use bracket calculation (tax table approximation for <100k, exact for >=100k)
     tax = calculateBracketTax(taxableIncome, getBrackets(filingStatus));
   }
-  items.push(lineItem('1040.line16', tax, 'Tax'));
+  items.push(lineItem('1040.line16', tax, 'Tax', ['1040.line15']));
 
   // Lines 17-23: Credits (skip for v1)
 
   // Line 24: Total tax (= line 16 for v1, no credits)
-  items.push(lineItem('1040.line24', tax, 'Total tax'));
+  items.push(lineItem('1040.line24', tax, 'Total tax', ['1040.line16']));
 
   // --- Payments ---
 
@@ -210,17 +210,17 @@ export function calculateForm1040(profile: TaxpayerProfile, deps: Form1040Deps):
   const dividendWithheld = profile.income.dividends.reduce((sum, d) => sum + (d.federalWithheld ?? 0), 0);
   const seWithheld = profile.income.selfEmployment.reduce((sum, se) => sum + (se.federalWithheld ?? 0), 0);
   const totalWithheld = w2Withheld + interestWithheld + dividendWithheld + seWithheld;
-  items.push(lineItem('1040.line25', totalWithheld, 'Federal tax withheld'));
+  items.push(lineItem('1040.line25', totalWithheld, 'Federal tax withheld', ['W-2.federalWithheld']));
 
   // Line 33: Total payments
-  items.push(lineItem('1040.line33', totalWithheld, 'Total payments'));
+  items.push(lineItem('1040.line33', totalWithheld, 'Total payments', ['1040.line25']));
 
   // Line 34/37: Overpaid or Amount owed
   const difference = totalWithheld - tax;
   if (difference >= 0) {
-    items.push(lineItem('1040.line34', difference, 'Overpaid (refund)'));
+    items.push(lineItem('1040.line34', difference, 'Overpaid (refund)', ['1040.line33', '1040.line24']));
   } else {
-    items.push(lineItem('1040.line37', -difference, 'Amount you owe'));
+    items.push(lineItem('1040.line37', -difference, 'Amount you owe', ['1040.line24', '1040.line33']));
   }
 
   return { formId: '1040', lineItems: items };

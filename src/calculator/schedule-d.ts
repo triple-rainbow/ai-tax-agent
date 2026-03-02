@@ -25,14 +25,14 @@ export function calculateScheduleD(profile: TaxpayerProfile): FormResult {
     .filter(t => t.shortOrLongTerm === 'short')
     .reduce((sum, t) => sum + t.gainLoss, 0);
 
-  items.push(lineItem('scheduleD.line7', shortTermGainLoss, 'Net short-term capital gain (loss)'));
+  items.push(lineItem('scheduleD.line7', shortTermGainLoss, 'Net short-term capital gain (loss)', ['1099-B.shortTerm']));
 
   // Part II: Long-term
   const longTermGainLoss = allTransactions
     .filter(t => t.shortOrLongTerm === 'long')
     .reduce((sum, t) => sum + t.gainLoss, 0);
 
-  items.push(lineItem('scheduleD.line15', longTermGainLoss, 'Net long-term capital gain (loss)'));
+  items.push(lineItem('scheduleD.line15', longTermGainLoss, 'Net long-term capital gain (loss)', ['1099-B.longTerm']));
 
   // Part III: Summary
   const totalGainLoss = shortTermGainLoss + longTermGainLoss;
@@ -42,8 +42,8 @@ export function calculateScheduleD(profile: TaxpayerProfile): FormResult {
     ? Math.max(totalGainLoss, -CAPITAL_LOSS_LIMIT)
     : totalGainLoss;
 
-  items.push(lineItem('scheduleD.line16', totalGainLoss, 'Total capital gain (loss) before limit'));
-  items.push(lineItem('scheduleD.line21', limitedGainLoss, 'Capital gain (loss) for 1040 line 7'));
+  items.push(lineItem('scheduleD.line16', totalGainLoss, 'Total capital gain (loss) before limit', ['scheduleD.line7', 'scheduleD.line15']));
+  items.push(lineItem('scheduleD.line21', limitedGainLoss, 'Capital gain (loss) for 1040 line 7', ['scheduleD.line16']));
 
   return { formId: 'scheduleD', lineItems: items };
 }

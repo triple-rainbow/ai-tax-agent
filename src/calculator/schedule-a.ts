@@ -32,7 +32,7 @@ export function calculateScheduleA(profile: TaxpayerProfile, agi: number = 0): F
 
   // Line 4: Deductible medical expenses (line 1 - line 3, min 0)
   const deductibleMedical = Math.max(0, medicalExpenses - medicalThreshold);
-  items.push(lineItem('scheduleA.line4', deductibleMedical, 'Deductible medical expenses'));
+  items.push(lineItem('scheduleA.line4', deductibleMedical, 'Deductible medical expenses', ['scheduleA.line1', 'scheduleA.line3']));
 
   // Line 5d: State and local taxes (capped at SALT_CAP)
   const saltTotal = itemized.stateAndLocalTaxes ?? 0;
@@ -53,7 +53,7 @@ export function calculateScheduleA(profile: TaxpayerProfile, agi: number = 0): F
 
   // Line 17: Total itemized deductions
   const total = deductibleMedical + saltDeductible + mortgageInterest + charitable + otherDeductions;
-  items.push(lineItem('scheduleA.line17', total, 'Total itemized deductions'));
+  items.push(lineItem('scheduleA.line17', total, 'Total itemized deductions', ['scheduleA.line4', 'scheduleA.line5d', 'scheduleA.line8b', 'scheduleA.line12', 'scheduleA.line14']));
 
   return { formId: 'scheduleA', lineItems: items };
 }

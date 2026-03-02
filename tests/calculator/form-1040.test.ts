@@ -125,22 +125,24 @@ describe('Form 1040 — qualified dividends tax worksheet', () => {
     });
     const result = calculateTaxReturn(profile);
 
-    // With qualified dividends, tax should be LESS than without the worksheet
     // Taxable income = 70000 - 15000 = 55000
-    // Without worksheet (all ordinary): tax on 55000 would be ~7814
-    // With worksheet: ordinary portion = 55000 - 20000 = 35000, tax on 35000 = ~3892.50
-    // Cap gains portion = 20000, taxed at 0% up to 48350 threshold
-    // Since taxable income is 55000, the qualified divs fill from bottom:
-    // 0% on 20000 (within 48350 threshold based on taxable income)
-    // So total tax should be less than the all-ordinary rate
-    const tax = result.forms.find(f => f.formId === '1040')?.lineItems.find(l => l.line === '1040.line16');
     const taxableIncome = result.forms.find(f => f.formId === '1040')?.lineItems.find(l => l.line === '1040.line15');
     expect(taxableIncome?.value).toBe(55000);
 
-    // Tax without preferential rates would be ~7814
-    // Tax with preferential rates should be lower
-    expect(tax!.value).toBeLessThan(7814);
-    expect(tax!.value).toBeGreaterThan(0);
+    // Qualified Dividends and Capital Gain Tax Worksheet:
+    // Ordinary income = 55000 - 20000 = 35000
+    // Ordinary tax (single brackets):
+    //   10% on 11925 = 1192.50
+    //   12% on (35000 - 11925) = 23075 * 0.12 = 2769.00
+    //   Total ordinary tax = 3961.50
+    // Preferential income = 20000, stacked on top of 35000 ordinary:
+    //   Cap gains 0% bracket for single: 0 to 48350
+    //   Portion in 0% bracket: 48350 - 35000 = 13350 at 0% = 0
+    //   Portion in 15% bracket: 55000 - 48350 = 6650 at 15% = 997.50
+    //   Total preferential tax = 997.50
+    // Total tax = 3961.50 + 997.50 = 4959.00
+    const tax = result.forms.find(f => f.formId === '1040')?.lineItems.find(l => l.line === '1040.line16');
+    expect(tax!.value).toBeCloseTo(4959);
   });
 });
 

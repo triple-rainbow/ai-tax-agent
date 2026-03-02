@@ -20,7 +20,7 @@ export function calculateSchedule1(profile: TaxpayerProfile, deps: Schedule1Deps
   // Line 3: Business income or loss (from Schedule C, line 31)
   const schedCNetProfit = deps.scheduleC.lineItems.find(l => l.line === 'scheduleC.line31')?.value ?? 0;
   if (schedCNetProfit !== 0) {
-    items.push(lineItem('schedule1.line3', schedCNetProfit, 'Business income (Schedule C)'));
+    items.push(lineItem('schedule1.line3', schedCNetProfit, 'Business income (Schedule C)', ['scheduleC.line31']));
   }
 
   // Line 8z: Other income
@@ -31,7 +31,7 @@ export function calculateSchedule1(profile: TaxpayerProfile, deps: Schedule1Deps
 
   // Line 10: Total additional income
   const totalAdditionalIncome = schedCNetProfit + otherIncome;
-  items.push(lineItem('schedule1.line10', totalAdditionalIncome, 'Total additional income'));
+  items.push(lineItem('schedule1.line10', totalAdditionalIncome, 'Total additional income', ['schedule1.line3', 'schedule1.line8z']));
 
   // --- Part II: Adjustments to Income ---
 
@@ -43,12 +43,12 @@ export function calculateSchedule1(profile: TaxpayerProfile, deps: Schedule1Deps
     const seTaxRate = taxRules.selfEmploymentTax.totalRate;
     const seTax = seBase * seTaxRate;
     seTaxDeduction = seTax / 2;
-    items.push(lineItem('schedule1.line15', seTaxDeduction, 'Deductible half of SE tax'));
+    items.push(lineItem('schedule1.line15', seTaxDeduction, 'Deductible half of SE tax', ['scheduleC.line31']));
   }
 
   // Line 26: Total adjustments
   const totalAdjustments = seTaxDeduction;
-  items.push(lineItem('schedule1.line26', totalAdjustments, 'Total adjustments to income'));
+  items.push(lineItem('schedule1.line26', totalAdjustments, 'Total adjustments to income', ['schedule1.line15']));
 
   return { formId: 'schedule1', lineItems: items };
 }
