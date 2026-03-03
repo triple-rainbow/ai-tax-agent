@@ -4,14 +4,16 @@ import { LLMProvider } from './provider.js';
 export class ClaudeProvider implements LLMProvider {
   public readonly name = 'claude';
   private client: Anthropic;
+  private modelName: string;
 
-  constructor(apiKey: string) {
+  constructor(apiKey: string, model?: string) {
     this.client = new Anthropic({ apiKey });
+    this.modelName = model ?? 'claude-sonnet-4-20250514';
   }
 
   async complete(prompt: string): Promise<string> {
     const response = await this.client.messages.create({
-      model: 'claude-sonnet-4-20250514',
+      model: this.modelName,
       max_tokens: 4096,
       messages: [{ role: 'user', content: prompt }],
     });
@@ -26,7 +28,7 @@ export class ClaudeProvider implements LLMProvider {
   async completeWithImage(prompt: string, image: Buffer, mimeType: string): Promise<string> {
     const base64 = image.toString('base64');
     const response = await this.client.messages.create({
-      model: 'claude-sonnet-4-20250514',
+      model: this.modelName,
       max_tokens: 4096,
       messages: [
         {

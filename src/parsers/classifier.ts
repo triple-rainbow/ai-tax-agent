@@ -1,4 +1,6 @@
 import type { LLMProvider } from '../llm/provider.js';
+import { redactSSNs } from '../security/index.js';
+import { logLLMResponse } from '../cli/logger.js';
 
 const SUPPORTED_TYPES = [
   'W-2',
@@ -65,9 +67,14 @@ export async function classifyDocument(
     response = await llm.completeWithImage(prompt, content, mimeType!);
   } else {
     const text = Buffer.isBuffer(content) ? content.toString('utf-8') : content;
-    const prompt = buildClassificationPrompt(text);
+    const { redactedText, redactions } = redactSSNs(text);
+    if (redactions.length > 0) {
+      console.log(`    SSN protection: redacted ${redactions.length} SSN(s) from text before classification`);
+    }
+    const prompt = buildClassificationPrompt(redactedText);
     response = await llm.complete(prompt);
   }
 
+  logLLMResponse('classification', response);
   return parseClassificationResponse(response);
 }

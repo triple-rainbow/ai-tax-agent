@@ -18,20 +18,11 @@ const HARDCODED_QUESTIONS: Record<string, { question: string; choices?: string[]
       'qualifying-surviving-spouse',
     ],
   },
-  'taxpayer.address': {
-    question: 'What is your current mailing address? (street, city, state, zip)',
-  },
-  'taxpayer.dateOfBirth': {
-    question: 'What is your date of birth? (YYYY-MM-DD)',
-  },
   'taxpayer.firstName': {
     question: 'What is your first name?',
   },
   'taxpayer.lastName': {
     question: 'What is your last name?',
-  },
-  'taxpayer.ssn': {
-    question: 'What is your Social Security Number? (XXX-XX-XXXX)',
   },
   taxpayer: {
     question: 'We could not find your personal information. What is your full name?',
@@ -52,18 +43,22 @@ export async function generateQuestions(
   for (const field of missingFields) {
     const hardcoded = HARDCODED_QUESTIONS[field];
     if (hardcoded) {
+      console.log(`    "${field}" -> hardcoded question`);
       questions.push({ field, ...hardcoded });
     } else if (llm) {
       // Use LLM to generate a contextual question
+      console.log(`    "${field}" -> generating question via LLM...`);
       const prompt = `Generate a clear, concise question to ask a taxpayer for the following missing tax field: "${field}".${context ? ` Context: ${context}` : ''} Reply with just the question text, nothing else.`;
       try {
         const question = await llm.complete(prompt);
+        console.log(`    "${field}" -> LLM question: "${question.trim()}"`);
         questions.push({ field, question: question.trim() });
       } catch {
-        // Fallback to generic question
+        console.log(`    "${field}" -> LLM failed, using fallback`);
         questions.push({ field, question: `Please provide your ${field}:` });
       }
     } else {
+      console.log(`    "${field}" -> generic fallback question`);
       questions.push({ field, question: `Please provide your ${field}:` });
     }
   }

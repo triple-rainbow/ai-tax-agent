@@ -10,7 +10,7 @@ export const W2DataSchema = z.object({
   }),
   employee: z.object({
     name: z.string(),
-    ssn: z.string(),
+    ssn: z.string().optional(),
     address: z.string(),
   }),
   wages: z.number(),                 // Box 1
@@ -75,6 +75,43 @@ export const CapitalGainsDataSchema = z.object({
 });
 
 export type CapitalGainsData = z.infer<typeof CapitalGainsDataSchema>;
+
+// --- 1099-R (IRA/Pension Distributions) ---
+
+export const Distribution1099RDataSchema = z.object({
+  payerName: z.string(),
+  grossDistribution: z.number(),        // Box 1
+  taxableAmount: z.number().optional(),  // Box 2a (if determined)
+  taxableAmountNotDetermined: z.boolean().optional(), // Box 2b
+  distributionCode: z.string().optional(), // Box 7
+  isIRA: z.boolean().optional(),         // true for IRA, false for pension/annuity
+  employeeContributions: z.number().optional(), // Cost basis for simplified method
+  federalWithheld: z.number().optional(),
+});
+
+export type Distribution1099RData = z.infer<typeof Distribution1099RDataSchema>;
+
+// --- SSA-1099 (Social Security Benefits) ---
+
+export const SSA1099DataSchema = z.object({
+  totalBenefits: z.number(),             // Box 5: Net benefits
+  voluntaryWithheld: z.number().optional(), // Box 6: Voluntary federal tax withheld
+});
+
+export type SSA1099Data = z.infer<typeof SSA1099DataSchema>;
+
+// --- 1098-T (Tuition Statement) ---
+
+export const Tuition1098TDataSchema = z.object({
+  institutionName: z.string(),
+  qualifiedExpenses: z.number(),         // Box 1: Payments received
+  scholarships: z.number().optional(),   // Box 5: Scholarships/grants
+  studentName: z.string().optional(),
+  yearOfStudy: z.number().optional(),    // 1-5 for AOTC eligibility
+  isHalfTime: z.boolean().optional(),    // At least half-time student
+});
+
+export type Tuition1098TData = z.infer<typeof Tuition1098TDataSchema>;
 
 // --- Prior Return ---
 

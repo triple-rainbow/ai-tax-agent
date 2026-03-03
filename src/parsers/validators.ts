@@ -3,13 +3,16 @@
  * Each returns an array of error strings (empty if valid).
  */
 
+import { SensitiveString } from '../security/sensitive-string.js';
+
 const SSN_PATTERN = /^\d{3}-\d{2}-\d{4}$/;
 
-export function validateSSN(ssn: string): boolean {
-  if (!SSN_PATTERN.test(ssn)) return false;
+export function validateSSN(ssn: string | SensitiveString): boolean {
+  const raw = ssn instanceof SensitiveString ? ssn.decrypt() : ssn;
+  if (!SSN_PATTERN.test(raw)) return false;
   // Reject all-zeros segments
-  if (ssn === '000-00-0000') return false;
-  const [area, group, serial] = ssn.split('-');
+  if (raw === '000-00-0000') return false;
+  const [area, group, serial] = raw.split('-');
   if (area === '000' || group === '00' || serial === '0000') return false;
   return true;
 }

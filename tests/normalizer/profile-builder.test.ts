@@ -18,7 +18,10 @@ describe('buildInitialProfile', () => {
     ];
     const profile = buildInitialProfile(parsedDocs as any);
     expect(profile.missingFields).toContain('filingStatus');
-    expect(profile.missingFields).toContain('taxpayer.address');
+    // SSN, address, and dateOfBirth are no longer tracked as missing fields
+    expect(profile.missingFields).not.toContain('taxpayer.ssn');
+    expect(profile.missingFields).not.toContain('taxpayer.address');
+    expect(profile.missingFields).not.toContain('taxpayer.dateOfBirth');
   });
 
   it('handles 1099-INT documents', () => {
@@ -66,7 +69,8 @@ describe('buildInitialProfile', () => {
     const profile = buildInitialProfile(parsedDocs as any);
     expect(profile.taxpayer?.firstName).toBe('Jane');
     expect(profile.taxpayer?.lastName).toBe('Doe');
-    expect(profile.taxpayer?.ssn).toBe('123-45-6789');
+    // SSN is no longer extracted from documents — it always comes from user input
+    expect(profile.taxpayer?.ssn).toBeUndefined();
   });
 
   it('sets taxYear to current year', () => {

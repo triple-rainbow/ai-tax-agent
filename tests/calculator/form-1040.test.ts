@@ -233,7 +233,7 @@ describe('Form 1040 — itemized deductions', () => {
       deductions: {
         strategy: 'itemized',
         itemized: {
-          stateAndLocalTaxes: 25000, // will be capped at 10000
+          stateAndLocalTaxes: 50000, // will be capped at 40000
           mortgageInterest: 12000,
           charitableContributions: 5000,
         },
@@ -241,8 +241,8 @@ describe('Form 1040 — itemized deductions', () => {
     });
     const result = calculateTaxReturn(profile);
     const deduction = result.forms.find(f => f.formId === '1040')?.lineItems.find(l => l.line === '1040.line12');
-    // SALT capped at 10000 + 12000 mortgage + 5000 charitable = 27000
-    expect(deduction?.value).toBe(27000);
+    // SALT capped at 40000 + 12000 mortgage + 5000 charitable = 57000
+    expect(deduction?.value).toBe(57000);
   });
 });
 

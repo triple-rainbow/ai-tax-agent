@@ -24,25 +24,6 @@ function getEligibleStatuses(profile: PartialProfile): FilingStatus[] {
 }
 
 /**
- * Parses an address string into structured format.
- * Expects "street, city, state zip" format.
- */
-function parseAddress(input: string): { street: string; city: string; state: string; zip: string } {
-  const parts = input.split(',').map(s => s.trim());
-  if (parts.length >= 3) {
-    const stateZip = parts[parts.length - 1].split(/\s+/);
-    return {
-      street: parts.slice(0, parts.length - 2).join(', '),
-      city: parts[parts.length - 2],
-      state: stateZip[0] || '',
-      zip: stateZip[1] || '',
-    };
-  }
-  // Fallback: treat the whole thing as a street
-  return { street: input, city: '', state: '', zip: '' };
-}
-
-/**
  * Orchestrates the full normalization pipeline:
  * 1. Build initial profile from parsed documents
  * 2. Ask user for missing fields
@@ -57,9 +38,23 @@ export async function normalizeProfile(
 ): Promise<TaxpayerProfile> {
   // Step 1: Build initial profile
   const partial = buildInitialProfile(parsedDocs);
+  const wageCount = partial.income.wages.length;
+  const interestCount = partial.income.interest.length;
+  const dividendCount = partial.income.dividends.length;
+  const seCount = partial.income.selfEmployment.length;
+  const cgCount = partial.income.capitalGains.length;
+  console.log(`  Income sources: ${wageCount} W-2(s), ${interestCount} 1099-INT(s), ${dividendCount} 1099-DIV(s), ${seCount} 1099-NEC(s), ${cgCount} 1099-B(s)`);
+  if (partial.taxpayer?.firstName) {
+    console.log(`  Taxpayer name (from documents): ${partial.taxpayer.firstName} ${partial.taxpayer.lastName ?? ''}`);
+  }
+  if (partial.missingFields.length > 0) {
+    console.log(`  Missing fields: ${partial.missingFields.join(', ')}`);
+  }
 
   // Step 2: Generate questions and ask user for missing fields
   const questions = await generateQuestions(partial.missingFields, llm);
+  console.log(`  Asking ${questions.length} question(s)...`);
+  console.log('');
 
   for (const q of questions) {
     const answer = await askUser(q.question, q.choices);
@@ -69,14 +64,6 @@ export async function normalizeProfile(
       case 'filingStatus':
         partial.filingStatus = answer;
         break;
-      case 'taxpayer.address':
-        if (!partial.taxpayer) partial.taxpayer = {};
-        partial.taxpayer.address = parseAddress(answer);
-        break;
-      case 'taxpayer.dateOfBirth':
-        if (!partial.taxpayer) partial.taxpayer = {};
-        partial.taxpayer.dateOfBirth = answer;
-        break;
       case 'taxpayer.firstName':
         if (!partial.taxpayer) partial.taxpayer = {};
         partial.taxpayer.firstName = answer;
@@ -84,10 +71,6 @@ export async function normalizeProfile(
       case 'taxpayer.lastName':
         if (!partial.taxpayer) partial.taxpayer = {};
         partial.taxpayer.lastName = answer;
-        break;
-      case 'taxpayer.ssn':
-        if (!partial.taxpayer) partial.taxpayer = {};
-        partial.taxpayer.ssn = answer;
         break;
       case 'taxpayer': {
         const nameParts = answer.trim().split(/\s+/);
@@ -104,7 +87,11 @@ export async function normalizeProfile(
 
   // Step 3: If multiple filing statuses are eligible, run optimizer
   const eligibleStatuses = getEligibleStatuses(partial);
+  if (partial.filingStatus) {
+    console.log(`\n  Filing status selected: ${partial.filingStatus}`);
+  }
   if (eligibleStatuses.length > 1 && !partial.filingStatus) {
+    console.log(`\n  Running filing status optimizer (eligible: ${eligibleStatuses.join(', ')})...`);
     const comparison = compareFilingStatuses(partial as any, eligibleStatuses);
     const statusChoices = comparison.map(
       opt => `${opt.filingStatus} (tax: $${opt.totalTax.toLocaleString()}, ${opt.totalRefundOrOwed >= 0 ? 'refund' : 'owed'}: $${Math.abs(opt.totalRefundOrOwed).toLocaleString()})`,
@@ -127,6 +114,7 @@ export async function normalizeProfile(
 
   const hasItemizedData = (partial.deductions as any)?.itemized;
   if (hasItemizedData) {
+    console.log(`  Running deduction optimizer (standard vs. itemized)...`);
     const deductionOptions = compareDeductionStrategies(profileForDeductions);
     const deductionChoices = deductionOptions.map(
       opt => `${opt.strategy} (tax: $${opt.totalTax.toLocaleString()}, ${opt.totalRefundOrOwed >= 0 ? 'refund' : 'owed'}: $${Math.abs(opt.totalRefundOrOwed).toLocaleString()})`,
@@ -145,6 +133,8 @@ export async function normalizeProfile(
       partial.deductions = { strategy: 'standard' };
     }
   }
+
+  console.log(`  Deduction strategy: ${partial.deductions.strategy}`);
 
   // Step 5: Return finalized profile
   return {

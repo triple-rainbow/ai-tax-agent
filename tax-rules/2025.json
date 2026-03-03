@@ -61,7 +61,20 @@
       { "rate": 0.37, "min": 751601, "max": null }
     ]
   },
-  "saltCap": 10000,
+  "saltCap": {
+    "single": 40000,
+    "married-filing-jointly": 40000,
+    "married-filing-separately": 20000,
+    "head-of-household": 40000,
+    "qualifying-surviving-spouse": 40000,
+    "phaseoutStart": {
+      "single": 500000,
+      "married-filing-jointly": 500000,
+      "married-filing-separately": 250000,
+      "head-of-household": 500000,
+      "qualifying-surviving-spouse": 500000
+    }
+  },
   "socialSecurityWageBase": 176100,
   "socialSecurityTaxRate": 0.062,
   "medicareTaxRate": 0.0145,
@@ -130,5 +143,179 @@
       "head-of-household": 200000,
       "qualifying-surviving-spouse": 400000
     }
+  },
+  "socialSecurityBenefits": {
+    "baseAmounts": {
+      "single": 25000,
+      "head-of-household": 25000,
+      "qualifying-surviving-spouse": 25000,
+      "married-filing-jointly": 32000,
+      "married-filing-separately": 0
+    },
+    "adjustedBaseAmounts": {
+      "single": 34000,
+      "head-of-household": 34000,
+      "qualifying-surviving-spouse": 34000,
+      "married-filing-jointly": 44000,
+      "married-filing-separately": 0
+    },
+    "line10Amounts": {
+      "married-filing-jointly": 12000,
+      "single": 9000,
+      "head-of-household": 9000,
+      "qualifying-surviving-spouse": 9000,
+      "married-filing-separately": 9000
+    }
+  },
+  "eitc": {
+    "maxCredit": {
+      "0": 649,
+      "1": 3973,
+      "2": 6604,
+      "3": 7830
+    },
+    "phaseInRate": {
+      "0": 0.0765,
+      "1": 0.34,
+      "2": 0.40,
+      "3": 0.45
+    },
+    "phaseInEnd": {
+      "0": 8490,
+      "1": 11690,
+      "2": 16510,
+      "3": 17400
+    },
+    "phaseOutStart": {
+      "single": { "0": 10620, "1": 22120, "2": 22120, "3": 22120 },
+      "married-filing-jointly": { "0": 17740, "1": 29240, "2": 29240, "3": 29240 },
+      "head-of-household": { "0": 10620, "1": 22120, "2": 22120, "3": 22120 }
+    },
+    "phaseOutRate": {
+      "0": 0.0765,
+      "1": 0.1598,
+      "2": 0.2106,
+      "3": 0.2106
+    },
+    "incomeLimit": {
+      "single": { "0": 19104, "1": 50434, "2": 57310, "3": 61555 },
+      "married-filing-jointly": { "0": 26214, "1": 57554, "2": 64430, "3": 68675 },
+      "head-of-household": { "0": 19104, "1": 50434, "2": 57310, "3": 61555 }
+    },
+    "investmentIncomeLimit": 11950,
+    "ageRequirements": {
+      "minAge": 25,
+      "maxAge": 65
+    }
+  },
+  "educationCredits": {
+    "aotc": {
+      "maxCredit": 2500,
+      "first2000Rate": 1.0,
+      "next2000Rate": 0.25,
+      "refundablePercent": 0.40,
+      "maxYears": 4,
+      "phaseoutStart": {
+        "single": 80000,
+        "married-filing-jointly": 160000,
+        "head-of-household": 80000
+      },
+      "phaseoutEnd": {
+        "single": 90000,
+        "married-filing-jointly": 180000,
+        "head-of-household": 90000
+      }
+    },
+    "llc": {
+      "maxCredit": 2000,
+      "rate": 0.20,
+      "maxExpenses": 10000,
+      "phaseoutStart": {
+        "single": 80000,
+        "married-filing-jointly": 160000,
+        "head-of-household": 80000
+      },
+      "phaseoutEnd": {
+        "single": 90000,
+        "married-filing-jointly": 180000,
+        "head-of-household": 90000
+      }
+    }
+  },
+  "qbiDeduction": {
+    "rate": 0.20,
+    "simplifiedThreshold": {
+      "single": 197300,
+      "married-filing-jointly": 394600,
+      "married-filing-separately": 197300,
+      "head-of-household": 197300,
+      "qualifying-surviving-spouse": 394600
+    }
+  },
+  "schedule1A": {
+    "tips": {
+      "maxDeduction": 25000,
+      "phaseoutStart": {
+        "single": 150000,
+        "married-filing-jointly": 300000,
+        "head-of-household": 150000
+      },
+      "phaseoutRange": 50000
+    },
+    "overtime": {
+      "maxDeduction": {
+        "single": 12500,
+        "married-filing-jointly": 25000,
+        "head-of-household": 12500
+      },
+      "phaseoutStart": {
+        "single": 150000,
+        "married-filing-jointly": 300000,
+        "head-of-household": 150000
+      },
+      "phaseoutRange": 50000
+    },
+    "carLoanInterest": {
+      "maxDeduction": 10000,
+      "phaseoutStart": {
+        "single": 100000,
+        "married-filing-jointly": 200000,
+        "head-of-household": 100000
+      },
+      "phaseoutRange": 50000
+    },
+    "seniorDeduction": {
+      "amount": {
+        "single": 6000,
+        "married-filing-jointly": 12000,
+        "head-of-household": 6000
+      },
+      "phaseoutStart": {
+        "single": 75000,
+        "married-filing-jointly": 150000,
+        "head-of-household": 75000
+      },
+      "phaseoutRange": 50000
+    }
+  },
+  "amt": {
+    "exemption": {
+      "single": 88100,
+      "married-filing-jointly": 137000,
+      "married-filing-separately": 68500,
+      "head-of-household": 88100,
+      "qualifying-surviving-spouse": 137000
+    },
+    "phaseoutStart": {
+      "single": 626350,
+      "married-filing-jointly": 1252700,
+      "married-filing-separately": 626350,
+      "head-of-household": 626350,
+      "qualifying-surviving-spouse": 1252700
+    },
+    "rates": [
+      { "rate": 0.26, "threshold": 0 },
+      { "rate": 0.28, "threshold": 232600 }
+    ]
   }
 }

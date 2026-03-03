@@ -20,7 +20,8 @@ describe('2025 tax rules data', () => {
   });
 
   it('has SALT cap', () => {
-    expect(taxRules2025.saltCap).toBe(10000);
+    expect(taxRules2025.saltCap.single).toBe(40000);
+    expect(taxRules2025.saltCap['married-filing-separately']).toBe(20000);
   });
 
   it('has social security wage base', () => {

@@ -3,12 +3,21 @@ import type { FormResult } from '../models/tax-result.js';
 import { calculateBracketTax, normalizeBrackets, lineItem, type TaxBracket } from './utils.js';
 import taxRules from '../../tax-rules/2025.json' with { type: 'json' };
 
-interface Form1040Deps {
+export interface Form1040Deps {
   scheduleA: FormResult;
   scheduleB: FormResult;
   scheduleC: FormResult;
   scheduleD: FormResult;
   schedule1: FormResult;
+  scheduleSE: FormResult;
+  schedule1A: FormResult;
+  form6251: FormResult;
+  form8863: FormResult;
+  socialSecurity: { totalBenefits: number; taxableBenefits: number };
+  iraDistributions: { gross: number; taxable: number };
+  pensionAnnuities: { gross: number; taxable: number };
+  qbiDeduction: number;
+  eitcAmount: number;
 }
 
 function getLine(form: FormResult, line: string): number {
@@ -44,10 +53,6 @@ function getStandardDeduction(profile: TaxpayerProfile): number {
 
 /**
  * Qualified Dividends and Capital Gain Tax Worksheet.
- * Taxes qualified dividends and net long-term capital gains at preferential rates
- * (0%, 15%, 20%) instead of ordinary income rates.
- *
- * Returns the computed tax (to be used as line 16).
  */
 function qualifiedDividendsCapGainWorksheet(
   taxableIncome: number,
@@ -55,40 +60,18 @@ function qualifiedDividendsCapGainWorksheet(
   capitalGain: number,
   filingStatus: FilingStatus,
 ): number {
-  // 1. Taxable income
-  const line1 = taxableIncome;
-  // 2. Qualified dividends
   const line2 = qualifiedDividends;
-  // 3. Capital gain (only if positive)
   const line3 = Math.max(0, capitalGain);
-  // 4. Sum of lines 2 + 3
   const line4 = line2 + line3;
-  // 5. Ordinary income portion (taxable income minus preferential income, min 0)
-  const line5 = Math.max(0, line1 - line4);
+  const line5 = Math.max(0, taxableIncome - line4);
 
-  // Tax on ordinary income portion using regular brackets
   const ordinaryTax = calculateBracketTax(line5, getBrackets(filingStatus));
-
-  // Tax on preferential income using capital gains brackets
-  // The preferential income is taxed based on taxable income thresholds
   const capGainsBrackets = getCapGainsBrackets(filingStatus);
-
-  // The capital gains brackets apply to the full taxable income to determine
-  // which rate applies, but we only tax the preferential portion.
-  // We need to figure out where in the cap gains brackets the preferential income falls.
-  // The preferential income "sits on top of" the ordinary income.
   const preferentialTax = calculateCapGainsTax(line5, line4, capGainsBrackets);
 
   return Math.round((ordinaryTax + preferentialTax) * 100) / 100;
 }
 
-/**
- * Calculates capital gains tax on the preferential income portion.
- * The preferential income sits on top of the ordinary income in the bracket structure.
- * @param ordinaryIncome - the non-preferential portion
- * @param preferentialIncome - qualified dividends + LTCG
- * @param brackets - capital gains rate brackets
- */
 function calculateCapGainsTax(
   ordinaryIncome: number,
   preferentialIncome: number,
@@ -100,8 +83,8 @@ function calculateCapGainsTax(
   let tax = 0;
 
   for (const bracket of brackets) {
-    if (ordinaryIncome >= bracket.max) continue; // ordinary income fills this bracket entirely
-    if (totalIncome <= bracket.min) break; // haven't reached this bracket yet
+    if (ordinaryIncome >= bracket.max) continue;
+    if (totalIncome <= bracket.min) break;
 
     const bracketMax = bracket.max === null ? Infinity : bracket.max;
     const start = Math.max(bracket.min, ordinaryIncome);
@@ -141,6 +124,24 @@ export function calculateForm1040(profile: TaxpayerProfile, deps: Form1040Deps):
   const ordinaryDividends = getLine(deps.scheduleB, 'scheduleB.line6');
   items.push(lineItem('1040.line3b', ordinaryDividends, 'Ordinary dividends', ['scheduleB.line6']));
 
+  // Lines 4a/4b: IRA distributions
+  if (deps.iraDistributions.gross > 0) {
+    items.push(lineItem('1040.line4a', deps.iraDistributions.gross, 'IRA distributions (gross)'));
+    items.push(lineItem('1040.line4b', deps.iraDistributions.taxable, 'IRA distributions (taxable)'));
+  }
+
+  // Lines 5a/5b: Pensions and annuities
+  if (deps.pensionAnnuities.gross > 0) {
+    items.push(lineItem('1040.line5a', deps.pensionAnnuities.gross, 'Pensions and annuities (gross)'));
+    items.push(lineItem('1040.line5b', deps.pensionAnnuities.taxable, 'Pensions and annuities (taxable)'));
+  }
+
+  // Lines 6a/6b: Social Security benefits
+  if (deps.socialSecurity.totalBenefits > 0) {
+    items.push(lineItem('1040.line6a', deps.socialSecurity.totalBenefits, 'Social Security benefits'));
+    items.push(lineItem('1040.line6b', deps.socialSecurity.taxableBenefits, 'Taxable Social Security benefits'));
+  }
+
   // Line 7: Capital gain/loss (from Schedule D line 21)
   const capitalGainLoss = getLine(deps.scheduleD, 'scheduleD.line21');
   if (capitalGainLoss !== 0 || deps.scheduleD.lineItems.length > 0) {
@@ -154,8 +155,13 @@ export function calculateForm1040(profile: TaxpayerProfile, deps: Form1040Deps):
   }
 
   // Line 9: Total income
-  const totalIncome = totalWages + taxableInterest + ordinaryDividends + capitalGainLoss + otherIncome;
-  items.push(lineItem('1040.line9', totalIncome, 'Total income', ['1040.line1a', '1040.line2b', '1040.line3b', '1040.line7', '1040.line8']));
+  const iraTaxable = deps.iraDistributions.taxable;
+  const pensionTaxable = deps.pensionAnnuities.taxable;
+  const ssTaxable = deps.socialSecurity.taxableBenefits;
+  const totalIncome = totalWages + taxableInterest + ordinaryDividends +
+    iraTaxable + pensionTaxable + ssTaxable +
+    capitalGainLoss + otherIncome;
+  items.push(lineItem('1040.line9', totalIncome, 'Total income'));
 
   // Line 10: Adjustments (from Schedule 1 line 26)
   const adjustments = getLine(deps.schedule1, 'schedule1.line26');
@@ -176,11 +182,20 @@ export function calculateForm1040(profile: TaxpayerProfile, deps: Form1040Deps):
   }
   items.push(lineItem('1040.line12', deduction, 'Deduction (standard or itemized)'));
 
-  // Line 13: Qualified business income deduction (0 for v1)
-  items.push(lineItem('1040.line13', 0, 'Qualified business income deduction'));
+  // Line 13a: QBI deduction
+  const qbiDeduction = deps.qbiDeduction;
+  if (qbiDeduction > 0) {
+    items.push(lineItem('1040.line13a', qbiDeduction, 'Qualified business income deduction'));
+  }
+
+  // Line 13b: Schedule 1-A deductions
+  const schedule1ADeduction = getLine(deps.schedule1A, 'schedule1A.line38');
+  if (schedule1ADeduction > 0) {
+    items.push(lineItem('1040.line13b', schedule1ADeduction, 'Schedule 1-A deductions'));
+  }
 
   // Line 14: Total deductions
-  const totalDeductions = deduction; // + QBI deduction (0 for v1)
+  const totalDeductions = deduction + qbiDeduction + schedule1ADeduction;
   items.push(lineItem('1040.line14', totalDeductions, 'Total deductions'));
 
   // Line 15: Taxable income (AGI - deductions, min 0)
@@ -188,24 +203,19 @@ export function calculateForm1040(profile: TaxpayerProfile, deps: Form1040Deps):
   items.push(lineItem('1040.line15', taxableIncome, 'Taxable income', ['1040.line11', '1040.line14']));
 
   // --- Line 16: Tax ---
-  // Determine which calculation method to use
   const hasQualifiedDividends = qualifiedDividends > 0;
-  // Net long-term capital gain (positive only matters for worksheet)
   const netLTCG = deps.scheduleD.lineItems.find(l => l.line === 'scheduleD.line15')?.value ?? 0;
   const hasPositiveCapGain = capitalGainLoss > 0;
 
   let tax: number;
   if (hasQualifiedDividends || hasPositiveCapGain) {
-    // Use Qualified Dividends and Capital Gain Tax Worksheet
     tax = qualifiedDividendsCapGainWorksheet(
       taxableIncome,
       qualifiedDividends,
-      // Use long-term capital gains only for preferential rate
       Math.max(0, netLTCG),
       filingStatus,
     );
   } else {
-    // Use bracket calculation (tax table approximation for <100k, exact for >=100k)
     tax = calculateBracketTax(taxableIncome, getBrackets(filingStatus));
   }
   items.push(lineItem('1040.line16', tax, 'Tax', ['1040.line15']));
@@ -226,30 +236,35 @@ export function calculateForm1040(profile: TaxpayerProfile, deps: Form1040Deps):
     const excessAgi = Math.max(0, agi - phaseoutThreshold);
     const phaseoutReduction = Math.floor(excessAgi / 1000) * 50;
     childTaxCredit = Math.max(0, rawCredit - phaseoutReduction);
-    // CTC is nonrefundable up to tax liability; refundable portion (ACTC) handled separately
     childTaxCredit = Math.min(childTaxCredit, tax);
     items.push(lineItem('1040.line19', childTaxCredit, 'Child tax credit', ['dependents']));
   }
 
-  // Line 22: Total credits
-  const totalCredits = childTaxCredit;
-  if (totalCredits > 0) {
-    items.push(lineItem('1040.line22', totalCredits, 'Total credits', ['1040.line19']));
+  // Line 20: Education credits (nonrefundable portion)
+  const eduNonrefundable = getLine(deps.form8863, 'form8863.totalNonrefundable');
+  let educationCreditUsed = 0;
+  if (eduNonrefundable > 0) {
+    educationCreditUsed = Math.min(eduNonrefundable, tax - childTaxCredit);
+    items.push(lineItem('1040.line20', educationCreditUsed, 'Education credits (nonrefundable)'));
   }
 
-  // Line 23: Other taxes (SE tax + Additional Medicare Tax + NIIT)
+  // Line 22: Total credits
+  const totalCredits = childTaxCredit + educationCreditUsed;
+  if (totalCredits > 0) {
+    items.push(lineItem('1040.line22', totalCredits, 'Total credits', ['1040.line19', '1040.line20']));
+  }
+
+  // Line 23: Other taxes (SE tax + Additional Medicare Tax + NIIT + AMT)
   let otherTaxes = 0;
 
-  // Self-employment tax (full amount — the deductible half is already on Schedule 1 line 15)
-  const schedCNetProfit = getLine(deps.schedule1, 'schedule1.line3');
-  if (schedCNetProfit > 0) {
-    const seBase = schedCNetProfit * 0.9235;
-    const ssBase = Math.min(seBase, taxRules.socialSecurityWageBase);
-    const seTax = ssBase * taxRules.selfEmploymentTax.socialSecurityRate + seBase * taxRules.selfEmploymentTax.medicareRate;
-    otherTaxes += Math.round(seTax * 100) / 100;
+  // Self-employment tax (from Schedule SE)
+  const seTax = getLine(deps.scheduleSE, 'scheduleSE.line6');
+  if (seTax > 0) {
+    otherTaxes += seTax;
   }
 
   // Additional Medicare Tax (0.9% on earned income above threshold)
+  const schedCNetProfit = getLine(deps.schedule1, 'schedule1.line3');
   const additionalMedicareThreshold = (taxRules.additionalMedicareTax.thresholds as Record<string, number>)[filingStatus] ?? 200000;
   const totalEarnedIncome = totalWages + Math.max(0, schedCNetProfit);
   if (totalEarnedIncome > additionalMedicareThreshold) {
@@ -265,8 +280,15 @@ export function calculateForm1040(profile: TaxpayerProfile, deps: Form1040Deps):
     otherTaxes += Math.round(niit * 100) / 100;
   }
 
+  // AMT (from Form 6251)
+  const amt = getLine(deps.form6251, 'form6251.amt');
+  if (amt > 0) {
+    otherTaxes += amt;
+  }
+
+  otherTaxes = Math.round(otherTaxes * 100) / 100;
   if (otherTaxes > 0) {
-    items.push(lineItem('1040.line23', otherTaxes, 'Other taxes (SE, Additional Medicare, NIIT)', ['schedule1.line3']));
+    items.push(lineItem('1040.line23', otherTaxes, 'Other taxes (SE, Additional Medicare, NIIT, AMT)'));
   }
 
   // Line 24: Total tax
@@ -280,14 +302,39 @@ export function calculateForm1040(profile: TaxpayerProfile, deps: Form1040Deps):
   const interestWithheld = profile.income.interest.reduce((sum, i) => sum + (i.federalWithheld ?? 0), 0);
   const dividendWithheld = profile.income.dividends.reduce((sum, d) => sum + (d.federalWithheld ?? 0), 0);
   const seWithheld = profile.income.selfEmployment.reduce((sum, se) => sum + (se.federalWithheld ?? 0), 0);
-  const totalWithheld = w2Withheld + interestWithheld + dividendWithheld + seWithheld;
-  items.push(lineItem('1040.line25', totalWithheld, 'Federal tax withheld', ['W-2.federalWithheld']));
+  const iraWithheld = (profile.income.iraDistributions ?? []).reduce((sum, d) => sum + (d.federalWithheld ?? 0), 0);
+  const pensionWithheld = (profile.income.pensionAnnuities ?? []).reduce((sum, d) => sum + (d.federalWithheld ?? 0), 0);
+  const ssWithheld = (profile.income.socialSecurity ?? []).reduce((sum, s) => sum + (s.voluntaryWithheld ?? 0), 0);
+  const totalWithheld = w2Withheld + interestWithheld + dividendWithheld + seWithheld + iraWithheld + pensionWithheld + ssWithheld;
+  items.push(lineItem('1040.line25', totalWithheld, 'Federal tax withheld'));
+
+  // Line 26: Estimated tax payments
+  let estimatedPayments = 0;
+  if (profile.estimatedPayments) {
+    const ep = profile.estimatedPayments;
+    estimatedPayments = (ep.q1 ?? 0) + (ep.q2 ?? 0) + (ep.q3 ?? 0) + (ep.q4 ?? 0) + (ep.priorYearOverpayment ?? 0);
+  }
+  if (estimatedPayments > 0) {
+    items.push(lineItem('1040.line26', estimatedPayments, 'Estimated tax payments'));
+  }
+
+  // Line 27a: EITC
+  if (deps.eitcAmount > 0) {
+    items.push(lineItem('1040.line27a', deps.eitcAmount, 'Earned income credit (EIC)'));
+  }
+
+  // Line 28: Refundable AOTC
+  const refundableAOTC = getLine(deps.form8863, 'form8863.totalRefundable');
+  if (refundableAOTC > 0) {
+    items.push(lineItem('1040.line28', refundableAOTC, 'Refundable education credit (AOTC)'));
+  }
 
   // Line 33: Total payments
-  items.push(lineItem('1040.line33', totalWithheld, 'Total payments', ['1040.line25']));
+  const totalPayments = totalWithheld + estimatedPayments + deps.eitcAmount + refundableAOTC;
+  items.push(lineItem('1040.line33', totalPayments, 'Total payments'));
 
   // Line 34/37: Overpaid or Amount owed
-  const difference = totalWithheld - totalTax;
+  const difference = totalPayments - totalTax;
   if (difference >= 0) {
     items.push(lineItem('1040.line34', difference, 'Overpaid (refund)', ['1040.line33', '1040.line24']));
   } else {

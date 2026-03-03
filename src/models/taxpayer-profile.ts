@@ -5,6 +5,9 @@ import {
   Dividend1099DataSchema,
   SelfEmploymentDataSchema,
   CapitalGainsDataSchema,
+  Distribution1099RDataSchema,
+  SSA1099DataSchema,
+  Tuition1098TDataSchema,
 } from './tax-documents.js';
 
 // --- Address ---
@@ -85,6 +88,9 @@ export const IncomeSchema = z.object({
   dividends: z.array(Dividend1099DataSchema),
   selfEmployment: z.array(SelfEmploymentDataSchema),
   capitalGains: z.array(CapitalGainsDataSchema),
+  iraDistributions: z.array(Distribution1099RDataSchema).optional(),
+  pensionAnnuities: z.array(Distribution1099RDataSchema).optional(),
+  socialSecurity: z.array(SSA1099DataSchema).optional(),
   otherIncome: z.array(OtherIncomeSchema),
 });
 
@@ -99,6 +105,43 @@ export const DeductionsSchema = z.discriminatedUnion('strategy', [
 
 export type Deductions = z.infer<typeof DeductionsSchema>;
 
+// --- Estimated Tax Payments ---
+
+export const EstimatedPaymentsSchema = z.object({
+  q1: z.number().optional(),
+  q2: z.number().optional(),
+  q3: z.number().optional(),
+  q4: z.number().optional(),
+  priorYearOverpayment: z.number().optional(),
+});
+
+export type EstimatedPayments = z.infer<typeof EstimatedPaymentsSchema>;
+
+// --- Education Expenses ---
+
+export const EducationExpenseSchema = z.object({
+  studentName: z.string(),
+  institution: z.string(),
+  qualifiedExpenses: z.number(),
+  scholarships: z.number().optional(),
+  yearOfStudy: z.number().optional(), // 1-5 for AOTC
+  isHalfTime: z.boolean().optional(),
+  creditType: z.enum(['aotc', 'llc']).optional(),
+});
+
+export type EducationExpense = z.infer<typeof EducationExpenseSchema>;
+
+// --- Schedule 1-A Data (OBBBA 2025 provisions) ---
+
+export const Schedule1ADataSchema = z.object({
+  qualifiedTips: z.number().optional(),
+  qualifiedOvertime: z.number().optional(),
+  carLoanInterest: z.number().optional(),
+  isUSAssembledVehicle: z.boolean().optional(),
+});
+
+export type Schedule1AData = z.infer<typeof Schedule1ADataSchema>;
+
 // --- Taxpayer Profile ---
 
 export const TaxpayerProfileSchema = z.object({
@@ -109,6 +152,9 @@ export const TaxpayerProfileSchema = z.object({
   dependents: z.array(DependentSchema),
   income: IncomeSchema,
   deductions: DeductionsSchema,
+  estimatedPayments: EstimatedPaymentsSchema.optional(),
+  educationExpenses: z.array(EducationExpenseSchema).optional(),
+  schedule1A: Schedule1ADataSchema.optional(),
 });
 
 export type TaxpayerProfile = z.infer<typeof TaxpayerProfileSchema>;

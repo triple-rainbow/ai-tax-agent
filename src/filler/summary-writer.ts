@@ -7,6 +7,7 @@ import type { TaxResult, FormResult, LineItem } from '../models/tax-result.js';
 export async function writeSummary(
   result: TaxResult,
   outputPath: string,
+  filingStatus?: string,
 ): Promise<void> {
   const lines: string[] = [];
 
@@ -16,7 +17,6 @@ export async function writeSummary(
   lines.push('');
 
   // Filing overview
-  const filingStatus = findLineValue(result, '1040.filingStatus');
   lines.push(`Filing Status: ${filingStatus ?? 'N/A'}`);
   lines.push(`Tax Year: 2025`);
   lines.push('');

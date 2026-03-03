@@ -4,14 +4,16 @@ import { LLMProvider } from './provider.js';
 export class OpenAIProvider implements LLMProvider {
   public readonly name = 'openai';
   private client: OpenAI;
+  private modelName: string;
 
-  constructor(apiKey: string) {
+  constructor(apiKey: string, model?: string) {
     this.client = new OpenAI({ apiKey });
+    this.modelName = model ?? 'gpt-4o';
   }
 
   async complete(prompt: string): Promise<string> {
     const response = await this.client.chat.completions.create({
-      model: 'gpt-4o',
+      model: this.modelName,
       messages: [{ role: 'user', content: prompt }],
     });
 
@@ -23,7 +25,7 @@ export class OpenAIProvider implements LLMProvider {
     const dataUrl = `data:${mimeType};base64,${base64}`;
 
     const response = await this.client.chat.completions.create({
-      model: 'gpt-4o',
+      model: this.modelName,
       messages: [
         {
           role: 'user',

@@ -55,7 +55,7 @@ function extractTaxpayerFromW2(data: Record<string, any>): Partial<PersonInfo> |
   const result: Partial<PersonInfo> = {};
   if (firstName) result.firstName = firstName;
   if (lastName) result.lastName = lastName;
-  if (employee.ssn) result.ssn = employee.ssn;
+  // SSN is never extracted from documents — always comes from user input
 
   // If the employee has an address string, we can't fully parse it into Address fields,
   // so we leave address missing (it will show up in missingFields).
@@ -131,9 +131,6 @@ export function buildInitialProfile(parsedDocs: ParsedDocument[]): PartialProfil
   } else {
     if (!taxpayer.firstName) missingFields.push('taxpayer.firstName');
     if (!taxpayer.lastName) missingFields.push('taxpayer.lastName');
-    if (!taxpayer.ssn) missingFields.push('taxpayer.ssn');
-    if (!taxpayer.dateOfBirth) missingFields.push('taxpayer.dateOfBirth');
-    if (!taxpayer.address) missingFields.push('taxpayer.address');
   }
 
   return {

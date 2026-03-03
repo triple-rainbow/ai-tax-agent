@@ -8,6 +8,15 @@ import { fillAllForms } from './filler/index.js';
 import { askUser } from './cli/prompts.js';
 import type { LLMProvider } from './llm/provider.js';
 
+function log(message: string): void {
+  console.log(`  ${message}`);
+}
+
+function logHeader(stage: string): void {
+  console.log('');
+  console.log(`--- ${stage} ---`);
+}
+
 /**
  * Reads LLM_PROVIDER and the corresponding API key from process.env,
  * then creates and returns an LLMProvider instance.
@@ -34,7 +43,8 @@ export function createLLMProviderFromEnv(): LLMProvider {
     throw new Error(`${keyEnvVar} environment variable is not set.`);
   }
 
-  return createLLMProvider(providerName, apiKey);
+  const model = process.env.LLM_MODEL || undefined;
+  return createLLMProvider(providerName, apiKey, model);
 }
 
 /**
@@ -58,19 +68,39 @@ export async function scanDocuments(workspacePath: string): Promise<string[]> {
  * 6. Fill IRS PDF forms
  * 7. Print summary
  */
-export async function runPipeline(workspacePath: string): Promise<void> {
+export async function runPipeline(workspacePath: string, formsDir?: string): Promise<void> {
+  logHeader('Configuration');
+
   // 1. Load config (LLM provider from env)
   const llm = createLLMProviderFromEnv();
+  const providerName = process.env.LLM_PROVIDER!;
+  const modelName = process.env.LLM_MODEL || '(default)';
+  log(`LLM provider: ${providerName}`);
+  log(`LLM model: ${modelName}`);
+  log(`Workspace: ${path.resolve(workspacePath)}`);
 
   // 2. Scan documents/ directory
+  logHeader('Stage 1: Document Parsing');
   const docFiles = await scanDocuments(workspacePath);
-  console.log(`Found ${docFiles.length} document(s)`);
+  log(`Found ${docFiles.length} document(s) in ${workspacePath}/documents/`);
+
+  // Set up cache directory
+  const cacheDir = path.join(workspacePath, '.cache');
+  await fs.mkdir(cacheDir, { recursive: true });
+  log(`Cache directory: ${path.resolve(cacheDir)}`);
 
   // 3. Stage 1: Parse each document
   const parsedDocs = [];
   for (const file of docFiles) {
-    console.log(`Parsing: ${path.basename(file)}`);
-    const result = await parseDocument(llm, file);
+    console.log('');
+    log(`File: ${path.basename(file)}`);
+    const result = await parseDocument(llm, file, cacheDir);
+    log(`  Classified as: ${result.documentType} (confidence: ${(result.confidence * 100).toFixed(0)}%)`);
+    if (result.validationErrors.length > 0) {
+      log(`  Validation warnings: ${result.validationErrors.join('; ')}`);
+    } else {
+      log(`  Validation: passed`);
+    }
     parsedDocs.push({
       documentType: result.documentType,
       data: result.data as Record<string, any>,
@@ -79,15 +109,36 @@ export async function runPipeline(workspacePath: string): Promise<void> {
   }
 
   // 4. Stage 2: Normalize + Q&A
+  logHeader('Stage 2: Profile Normalization');
   const profile = await normalizeProfile(parsedDocs, llm, askUser);
 
   // 5. Stage 3: Calculate
+  logHeader('Stage 3: Tax Calculation');
+  log(`Filing status: ${profile.filingStatus}`);
+  log(`Tax year: ${profile.taxYear}`);
   const taxResult = calculateTaxReturn(profile);
+  log(`Total income: $${taxResult.forms.find(f => f.formId === '1040')?.lineItems.find(l => l.line === '1040.line9')?.value.toLocaleString('en-US', { minimumFractionDigits: 2 }) ?? '0.00'}`);
+  log(`Total tax: $${taxResult.totalTax.toLocaleString('en-US', { minimumFractionDigits: 2 })}`);
+  log(`Total withheld: $${taxResult.totalWithheld.toLocaleString('en-US', { minimumFractionDigits: 2 })}`);
+  if (taxResult.totalRefundOrOwed >= 0) {
+    log(`Refund: $${taxResult.totalRefundOrOwed.toLocaleString('en-US', { minimumFractionDigits: 2 })}`);
+  } else {
+    log(`Amount owed: $${(-taxResult.totalRefundOrOwed).toLocaleString('en-US', { minimumFractionDigits: 2 })}`);
+  }
+  log(`Forms computed: ${taxResult.forms.map(f => f.formId).join(', ')}`);
 
   // 6. Stage 4: Fill PDFs
-  await fillAllForms(taxResult, workspacePath);
+  logHeader('Stage 4: PDF Filling');
+  const resolvedFormsDir = formsDir ?? path.join(workspacePath, 'forms');
+  log(`Forms directory: ${path.resolve(resolvedFormsDir)}`);
+  const fillResult = await fillAllForms(taxResult, workspacePath, resolvedFormsDir, profile.filingStatus);
+  log(`Output directory: ${path.resolve(fillResult.outputDir)}`);
+  log(`Files written: ${fillResult.files.length}`);
+  for (const file of fillResult.files) {
+    log(`  ${path.basename(file)}`);
+  }
 
   // 7. Print summary
+  logHeader('Summary');
   console.log(taxResult.summary);
-  console.log(`\nOutput written to ${workspacePath}/output/`);
 }

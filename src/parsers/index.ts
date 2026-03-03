@@ -3,6 +3,7 @@ import { readDocumentFile } from './file-reader.js';
 import { classifyDocument } from './classifier.js';
 import { extractDocumentData } from './extractor.js';
 import { validateW2, validateInterest1099, validateDividend1099, validateSelfEmployment, validateSSN } from './validators.js';
+import { computeFileHash, loadCachedResult, saveCachedResult } from './cache.js';
 
 export { buildClassificationPrompt, parseClassificationResponse, classifyDocument } from './classifier.js';
 export { buildExtractionPrompt, extractDocumentData } from './extractor.js';
@@ -30,6 +31,10 @@ const validators: Record<string, ValidatorFn> = {
     validateSelfEmployment(data as { nonemployeeCompensation: number; federalWithheld?: number }),
 };
 
+function log(message: string): void {
+  console.log(`    ${message}`);
+}
+
 /**
  * Top-level document parsing pipeline:
  * readFile -> classify -> extract -> validate
@@ -37,11 +42,30 @@ const validators: Record<string, ValidatorFn> = {
 export async function parseDocument(
   llm: LLMProvider,
   filePath: string,
+  cacheDir?: string,
 ): Promise<ParseDocumentResult> {
+  // 0. Check cache
+  if (cacheDir) {
+    const hash = await computeFileHash(filePath);
+    const cached = await loadCachedResult(cacheDir, hash);
+    if (cached) {
+      log('Cache hit — returning cached result');
+      return cached;
+    }
+    log('Cache miss — running LLM pipeline');
+  }
+
   // 1. Read the file
   const fileResult = await readDocumentFile(filePath);
+  if (fileResult.isImage) {
+    log(`Processing as image/PDF (${fileResult.mimeType}) — using vision API`);
+  } else {
+    const textLen = typeof fileResult.content === 'string' ? fileResult.content.length : 0;
+    log(`Processing as text (${textLen} chars) — using text API`);
+  }
 
   // 2. Classify the document
+  log('Classifying document...');
   const classification = await classifyDocument(
     llm,
     fileResult.content,
@@ -49,6 +73,7 @@ export async function parseDocument(
   );
 
   // 3. Extract structured data
+  log(`Extracting ${classification.documentType} data...`);
   const data = await extractDocumentData(
     llm,
     classification.documentType,
@@ -63,18 +88,26 @@ export async function parseDocument(
     validationErrors = validator(data as Record<string, unknown>);
   }
 
-  // Also validate SSN if present
+  // SSN validation: skip if SSN was redacted/removed or not present
   if (data && typeof data === 'object' && 'employee' in (data as Record<string, unknown>)) {
     const employee = (data as Record<string, { ssn?: string }>).employee;
-    if (employee?.ssn && !validateSSN(employee.ssn)) {
+    if (employee?.ssn && employee.ssn !== '[SSN-REMOVED]' && !validateSSN(employee.ssn)) {
       validationErrors.push('Invalid SSN format');
     }
   }
 
-  return {
+  const result: ParseDocumentResult = {
     documentType: classification.documentType,
     confidence: classification.confidence,
     data,
     validationErrors,
   };
+
+  // Save to cache
+  if (cacheDir) {
+    const hash = await computeFileHash(filePath);
+    await saveCachedResult(cacheDir, hash, result);
+  }
+
+  return result;
 }

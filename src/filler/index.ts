@@ -35,6 +35,7 @@ export async function fillAllForms(
   result: TaxResult,
   workspacePath: string,
   formsDir?: string,
+  filingStatus?: string,
 ): Promise<{ outputDir: string; files: string[] }> {
   const outputDir = path.join(workspacePath, 'output');
   await fs.mkdir(outputDir, { recursive: true });
@@ -66,13 +67,18 @@ export async function fillAllForms(
     }
 
     const fieldValues = mapper(formResult.lineItems);
+    const fieldCount = Object.keys(fieldValues).length;
+    console.log(`  Filling ${templateFile} (${fieldCount} fields)...`);
+    for (const [pdfField, value] of Object.entries(fieldValues)) {
+      console.log(`    ${pdfField} = ${value}`);
+    }
     await fillPdf(templatePath, outputPath, fieldValues);
     filledFiles.push(outputPath);
   }
 
   // Write summary
   const summaryPath = path.join(outputDir, 'summary.txt');
-  await writeSummary(result, summaryPath);
+  await writeSummary(result, summaryPath, filingStatus);
   filledFiles.push(summaryPath);
 
   return { outputDir, files: filledFiles };

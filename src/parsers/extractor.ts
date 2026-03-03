@@ -8,6 +8,8 @@ import {
   CapitalGainsDataSchema,
   PriorReturnDataSchema,
 } from '../models/tax-documents.js';
+import { redactSSNs, stripSSNsFromParsed } from '../security/index.js';
+import { logLLMResponse, logParsedData } from '../cli/logger.js';
 
 const schemaMap: Record<string, z.ZodType<unknown>> = {
   'W-2': W2DataSchema,
@@ -21,7 +23,7 @@ const schemaMap: Record<string, z.ZodType<unknown>> = {
 const fieldDescriptions: Record<string, string> = {
   'W-2': `{
   "employer": { "name": string, "ein": string, "address": string },
-  "employee": { "name": string, "ssn": string, "address": string },
+  "employee": { "name": string, "address": string },
   "wages": number (Box 1),
   "federalWithheld": number (Box 2),
   "socialSecurityWages": number (Box 3),
@@ -96,13 +98,21 @@ export async function extractDocumentData(
 
   let response: string;
   if (isImage && Buffer.isBuffer(content)) {
-    const prompt = buildExtractionPrompt(documentType, '[See attached image/document]');
+    console.log(`    SSN protection: instructed LLM to skip SSN extraction (image mode)`);
+    const prompt = buildExtractionPrompt(documentType, '[See attached image/document]')
+      + '\n\nIMPORTANT: Do NOT extract Social Security Numbers. Leave SSN fields empty.';
     response = await llm.completeWithImage(prompt, content, mimeType!);
   } else {
     const text = Buffer.isBuffer(content) ? content.toString('utf-8') : content;
-    const prompt = buildExtractionPrompt(documentType, text);
+    const { redactedText, redactions } = redactSSNs(text);
+    if (redactions.length > 0) {
+      console.log(`    SSN protection: redacted ${redactions.length} SSN(s) from text before LLM call`);
+    }
+    const prompt = buildExtractionPrompt(documentType, redactedText);
     response = await llm.complete(prompt);
   }
+
+  logLLMResponse('extraction', response);
 
   // Parse JSON from response
   const jsonMatch = response.match(/\{[\s\S]*\}/);
@@ -110,13 +120,16 @@ export async function extractDocumentData(
     throw new Error(`Failed to extract JSON from LLM response for ${documentType}`);
   }
 
-  const parsed = JSON.parse(jsonMatch[0]);
+  const parsed = stripSSNsFromParsed(JSON.parse(jsonMatch[0]));
 
   // Validate against Zod schema if available
   const schema = schemaMap[documentType];
   if (schema) {
-    return schema.parse(parsed);
+    const validated = schema.parse(parsed);
+    logParsedData(documentType, validated);
+    return validated;
   }
 
+  logParsedData(documentType, parsed);
   return parsed;
 }

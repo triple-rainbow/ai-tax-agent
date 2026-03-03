@@ -25,6 +25,13 @@ export async function readPDF(filePath: string): Promise<PDFReadResult> {
   // but attempt a basic text extraction from the raw buffer.
   const text = extractTextFromBuffer(buffer);
   const isScanned = text.trim().length < 50; // heuristic: very little text means scanned
+  const extractedLen = text.trim().length;
+  console.log(`    PDF: ${pageCount} page(s), extracted ${extractedLen} chars of text`);
+  if (isScanned) {
+    console.log(`    PDF: treating as scanned (< 50 chars extracted) — will use vision API`);
+  } else {
+    console.log(`    PDF: treating as text-based — will use text API`);
+  }
 
   return {
     text,

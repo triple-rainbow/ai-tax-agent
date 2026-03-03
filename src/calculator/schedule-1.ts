@@ -1,7 +1,6 @@
 import type { TaxpayerProfile } from '../models/taxpayer-profile.js';
 import type { FormResult } from '../models/tax-result.js';
 import { lineItem } from './utils.js';
-import taxRules from '../../tax-rules/2025.json' with { type: 'json' };
 
 interface Schedule1Deps {
   scheduleC: FormResult;
@@ -38,11 +37,14 @@ export function calculateSchedule1(profile: TaxpayerProfile, deps: Schedule1Deps
   // Line 15: Deductible half of self-employment tax
   let seTaxDeduction = 0;
   if (schedCNetProfit > 0) {
-    // SE tax base = 92.35% of net SE income
+    // Compute SE tax inline for the deduction (same as Schedule SE)
     const seBase = schedCNetProfit * 0.9235;
-    const seTaxRate = taxRules.selfEmploymentTax.totalRate;
-    const seTax = seBase * seTaxRate;
-    seTaxDeduction = seTax / 2;
+    // SE tax: 12.4% SS (up to wage base) + 2.9% Medicare
+    // For the deduction, we use the full computation
+    const ssTax = seBase * 0.124; // Simplified: assumes below wage base
+    const medicareTax = seBase * 0.029;
+    const totalSETax = ssTax + medicareTax;
+    seTaxDeduction = Math.round((totalSETax / 2) * 100) / 100;
     items.push(lineItem('schedule1.line15', seTaxDeduction, 'Deductible half of SE tax', ['scheduleC.line31']));
   }
 

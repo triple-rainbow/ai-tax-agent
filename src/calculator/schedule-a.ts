@@ -3,8 +3,11 @@ import type { FormResult } from '../models/tax-result.js';
 import { lineItem } from './utils.js';
 import taxRules from '../../tax-rules/2025.json' with { type: 'json' };
 
-const SALT_CAP = taxRules.saltCap;
 const MEDICAL_THRESHOLD_RATE = 0.075;
+
+function getSaltCap(filingStatus: string): number {
+  return (taxRules.saltCap as Record<string, any>)[filingStatus] ?? 40000;
+}
 
 /**
  * Schedule A: Itemized Deductions
@@ -34,9 +37,10 @@ export function calculateScheduleA(profile: TaxpayerProfile, agi: number = 0): F
   const deductibleMedical = Math.max(0, medicalExpenses - medicalThreshold);
   items.push(lineItem('scheduleA.line4', deductibleMedical, 'Deductible medical expenses', ['scheduleA.line1', 'scheduleA.line3']));
 
-  // Line 5d: State and local taxes (capped at SALT_CAP)
+  // Line 5d: State and local taxes (capped at SALT limit — $40,000 for 2025)
+  const saltCap = getSaltCap(profile.filingStatus);
   const saltTotal = itemized.stateAndLocalTaxes ?? 0;
-  const saltDeductible = Math.min(saltTotal, SALT_CAP);
+  const saltDeductible = Math.min(saltTotal, saltCap);
   items.push(lineItem('scheduleA.line5d', saltDeductible, 'State and local taxes (capped)'));
 
   // Line 8b: Mortgage interest
