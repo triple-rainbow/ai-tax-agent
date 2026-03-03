@@ -43,7 +43,13 @@ export async function normalizeProfile(
   const dividendCount = partial.income.dividends.length;
   const seCount = partial.income.selfEmployment.length;
   const cgCount = partial.income.capitalGains.length;
+  const epCount = partial.estimatedPayments ? Object.values(partial.estimatedPayments).filter((v) => v !== undefined).length : 0;
   console.log(`  Income sources: ${wageCount} W-2(s), ${interestCount} 1099-INT(s), ${dividendCount} 1099-DIV(s), ${seCount} 1099-NEC(s), ${cgCount} 1099-B(s)`);
+  if (epCount > 0) {
+    const ep = partial.estimatedPayments!;
+    const totalEP = (ep.q1 ?? 0) + (ep.q2 ?? 0) + (ep.q3 ?? 0) + (ep.q4 ?? 0);
+    console.log(`  Estimated payments: ${epCount} quarter(s), total $${totalEP.toLocaleString()}`);
+  }
   if (partial.taxpayer?.firstName) {
     console.log(`  Taxpayer name (from documents): ${partial.taxpayer.firstName} ${partial.taxpayer.lastName ?? ''}`);
   }
@@ -144,6 +150,7 @@ export async function normalizeProfile(
     spouse: partial.spouse as any,
     dependents: partial.dependents ?? [],
     income: partial.income,
+    ...(partial.estimatedPayments ? { estimatedPayments: partial.estimatedPayments } : {}),
     deductions: partial.deductions as any,
   } as TaxpayerProfile;
 }

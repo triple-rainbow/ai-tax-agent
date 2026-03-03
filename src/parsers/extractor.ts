@@ -6,6 +6,7 @@ import {
   Dividend1099DataSchema,
   SelfEmploymentDataSchema,
   CapitalGainsDataSchema,
+  EstimatedPayment1040ESDataSchema,
   PriorReturnDataSchema,
 } from '../models/tax-documents.js';
 import { redactSSNs, stripSSNsFromParsed } from '../security/index.js';
@@ -17,6 +18,7 @@ const schemaMap: Record<string, z.ZodType<unknown>> = {
   '1099-DIV': Dividend1099DataSchema,
   '1099-NEC': SelfEmploymentDataSchema,
   '1099-B': CapitalGainsDataSchema,
+  '1040-ES': EstimatedPayment1040ESDataSchema,
   'Prior Return': PriorReturnDataSchema,
 };
 
@@ -63,6 +65,11 @@ const fieldDescriptions: Record<string, string> = {
       "shortOrLongTerm": "short" | "long"
     }
   ]
+}`,
+  '1040-ES': `{
+  "taxYear": number,
+  "quarter": number (1-4, which quarterly payment this voucher is for),
+  "paymentAmount": number (the estimated tax payment amount on the voucher)
 }`,
   'Prior Return': `{
   "taxYear": number,

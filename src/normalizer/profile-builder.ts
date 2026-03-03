@@ -1,5 +1,5 @@
-import type { TaxpayerProfile, Income, PersonInfo } from '../models/taxpayer-profile.js';
-import type { W2Data } from '../models/tax-documents.js';
+import type { TaxpayerProfile, Income, PersonInfo, EstimatedPayments } from '../models/taxpayer-profile.js';
+import type { W2Data, EstimatedPayment1040ESData } from '../models/tax-documents.js';
 
 export interface ParsedDocument {
   documentType: string;
@@ -14,6 +14,7 @@ export interface PartialProfile {
   spouse?: Partial<PersonInfo>;
   dependents: any[];
   income: Income;
+  estimatedPayments?: EstimatedPayments;
   deductions: { strategy: 'standard' };
   missingFields: string[];
 }
@@ -82,6 +83,7 @@ export function buildInitialProfile(parsedDocs: ParsedDocument[]): PartialProfil
   };
 
   let taxpayer: Partial<PersonInfo> | undefined;
+  const estimatedPayments: EstimatedPayments = {};
 
   for (const doc of parsedDocs) {
     const data = doc.data;
@@ -114,6 +116,12 @@ export function buildInitialProfile(parsedDocs: ParsedDocument[]): PartialProfil
         income.capitalGains.push(data as any);
         break;
       }
+      case '1040-ES': {
+        const esData = data as EstimatedPayment1040ESData;
+        const quarterKey = `q${esData.quarter}` as keyof Pick<EstimatedPayments, 'q1' | 'q2' | 'q3' | 'q4'>;
+        estimatedPayments[quarterKey] = (estimatedPayments[quarterKey] ?? 0) + esData.paymentAmount;
+        break;
+      }
       default:
         break;
     }
@@ -133,11 +141,14 @@ export function buildInitialProfile(parsedDocs: ParsedDocument[]): PartialProfil
     if (!taxpayer.lastName) missingFields.push('taxpayer.lastName');
   }
 
+  const hasEstimatedPayments = Object.values(estimatedPayments).some((v) => v !== undefined);
+
   return {
     taxYear: 2025,
     taxpayer,
     dependents: [],
     income,
+    ...(hasEstimatedPayments ? { estimatedPayments } : {}),
     deductions: { strategy: 'standard' },
     missingFields,
   };

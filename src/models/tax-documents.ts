@@ -113,6 +113,16 @@ export const Tuition1098TDataSchema = z.object({
 
 export type Tuition1098TData = z.infer<typeof Tuition1098TDataSchema>;
 
+// --- 1040-ES (Estimated Tax Payment Voucher) ---
+
+export const EstimatedPayment1040ESDataSchema = z.object({
+  taxYear: z.number(),
+  quarter: z.number().min(1).max(4),            // Q1-Q4
+  paymentAmount: z.number(),
+});
+
+export type EstimatedPayment1040ESData = z.infer<typeof EstimatedPayment1040ESDataSchema>;
+
 // --- Prior Return ---
 
 export const PriorReturnDataSchema = z.object({

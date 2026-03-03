@@ -8,6 +8,7 @@ const SUPPORTED_TYPES = [
   '1099-DIV',
   '1099-NEC',
   '1099-B',
+  '1040-ES',
   'Prior Return',
 ] as const;
 
