@@ -13,7 +13,8 @@ import { calculateEducationCredits } from './education-credits.js';
 import { calculateQBIDeduction } from './qbi-deduction.js';
 import { calculateSocialSecurityBenefits } from './social-security-worksheet.js';
 import { calculateEITC } from './eitc.js';
-import { logDetail, logSub, logFormResult, fmtUSD } from '../cli/logger.js';
+import { logDetail, logSub, logFormResult } from './logger.js';
+import { fmtUSD } from './utils.js';
 
 function getLine(form: FormResult, line: string): number {
   return form.lineItems.find(l => l.line === line)?.value ?? 0;

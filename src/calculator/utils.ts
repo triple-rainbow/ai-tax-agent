@@ -51,3 +51,7 @@ export function normalizeBrackets(rawBrackets: Array<{ rate: number; min: number
 export function lineItem(line: string, value: number, label: string, derivedFrom?: string[]): LineItem {
   return { line, value: Math.round(value * 100) / 100, label, derivedFrom };
 }
+
+export function fmtUSD(value: number): string {
+  return `$${value.toLocaleString('en-US', { minimumFractionDigits: 2 })}`;
+}
