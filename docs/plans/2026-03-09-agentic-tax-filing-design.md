@@ -19,7 +19,7 @@ User ⇄ Agent ⇄ Tools (parse, calculate, fill PDF, etc.)
 A single LangGraph `StateGraph` with three node types:
 
 1. **Agent node** — LLM decides the next action (call a tool, ask the user, or finish)
-2. **Tool node** — executes tool calls and returns results to the agent
+2. **Tool node** — executes tool calls and returns results to the agent. Tools that need to update state return `Command` objects with both state updates and `ToolMessage` responses.
 3. **Human input node** — uses `interrupt()` to pause and wait for user input
 
 ```
@@ -35,6 +35,25 @@ START → agent → routeAgent? → tools → agent (loop)
 1. Agent made tool calls → `"tools"`
 2. Agent produced a text response (question/update for user) → `"humanInput"` (interrupt, wait for reply)
 3. Completion criteria met AND PDF filled → `END`
+
+### State Updates via `Command`
+
+Tools that need to modify graph state (profile tools, situation checklist) return LangGraph `Command` objects instead of plain strings. This allows a tool to both update state and provide a `ToolMessage` response in one step:
+
+```typescript
+return new Command({
+  update: {
+    taxpayerProfile: updatedProfile,
+    messages: [{
+      role: 'tool',
+      content: 'Added W-2 from Acme Corp: $50,000 wages.',
+      tool_call_id: config.toolCall.id,
+    }],
+  },
+});
+```
+
+`ToolNode` handles `Command` returns natively — no intermediate processing node is needed.
 
 ## State
 
@@ -62,7 +81,7 @@ interface FilingFormStatus {
 
 ### TaxSituation
 
-Tracks common tax situations the user may have. Drives the agent's Q&A roadmap.
+Tracks common tax situations the user may have. The agent uses conversation context to determine which situations have been addressed — no explicit `processed` flag is needed.
 
 ```typescript
 interface TaxSituation {
@@ -70,7 +89,6 @@ interface TaxSituation {
   label: string;
   relatedSchedule?: string;
   selected: boolean;
-  processed: boolean;
 }
 ```
 
@@ -79,31 +97,53 @@ interface TaxSituation {
 All three must be true for the agent to finish:
 
 1. `filingStatus.completionPct === 100` AND `filingStatus.validationErrors.length === 0`
-2. Every situation where `selected === true` also has `processed === true`
-3. PDF has been filled via `fillPDF` tool
+2. PDF has been filled via `fillPDF` tool
 
-The agent cannot "decide" it's done — the form status and situation checklist are the objective truth.
+The agent tracks which tax situations it has addressed through conversation history. The form completion percentage and validation errors provide the objective gate for finishing.
+
+## Privacy
+
+**SSN handling**: The agent never asks users to type in SSNs. SSNs embedded in tax documents (W-2s, 1099s) are automatically redacted via regex before the document text is sent to the LLM for classification/extraction. The redaction handles dashed (`XXX-XX-XXXX`), spaced (`XXX XX XXXX`), and continuous (`XXXXXXXXX`) formats, while skipping invalid area codes and EINs.
+
+SSN fields on the final 1040 PDF are left as "FILL IN" for the user to complete manually. Names extracted from W-2s may be used for personalization (e.g., addressing the user), but the agent does not request spouse or dependent SSNs. It collects only what affects tax calculations: names, dates of birth (for age-dependent credits/deductions), and relationships (for dependent classification).
+
+Note: Image-based documents (scanned PDFs sent to the vision API) cannot have text-level redaction applied — SSNs visible in images are sent as-is.
 
 ## Tools
 
 | Tool | Purpose |
 |------|---------|
 | `scanDocuments` | List files in the workspace `documents/` directory |
-| `parseDocument` | Extract structured data from a tax document (PDF/image/CSV) via LLM |
-| `updateProfile` | Merge extracted data into the `TaxpayerProfile` in state |
+| `parseDocument` | Extract structured data from a tax document (PDF/image/CSV) via LLM. SSNs are redacted from text before sending. Results are cached automatically. |
+| `addW2` | Add a W-2 wage statement to the profile (typed schema) |
+| `add1099INT` | Add a 1099-INT interest statement (typed schema) |
+| `add1099DIV` | Add a 1099-DIV dividend statement (typed schema) |
+| `add1099NEC` | Add a 1099-NEC self-employment statement (typed schema) |
+| `add1099B` | Add a 1099-B capital gains statement (typed schema) |
+| `add1099R` | Add a 1099-R distribution — IRA or pension (typed schema) |
+| `addSSA1099` | Add an SSA-1099 Social Security statement (typed schema) |
+| `setFilingStatus` | Set the filing status using the exact enum values |
+| `setTaxpayerInfo` | Set primary taxpayer and optional spouse personal info (typed schema) |
+| `setDependents` | Set the list of dependents (typed schema) |
+| `setStandardDeduction` | Choose the standard deduction |
+| `setItemizedDeductions` | Set itemized deduction amounts using canonical field names |
+| `setEstimatedPayments` | Set quarterly estimated tax payments |
+| `addMiscData` | Add miscellaneous data (education expenses, etc.) |
 | `validateProfile` | Check profile for data consistency errors (e.g., withholding > wages, missing spouse info for MFJ) |
 | `calculateTaxes` | Run the deterministic tax calculator, update `FilingFormStatus` with line items and math validation |
-| `fillPDF` | Generate final PDF output from completed line items (called once at the end) |
-| `showProgress` | Print current `FilingFormStatus` summary to the user (completion %, missing lines) |
+| `fillPDF` | Generate final PDF output from completed line items (called once at the end). SSN fields left as "FILL IN". |
+| `showProgress` | Print current `FilingFormStatus` summary to the user (completion %, missing lines, selected situations) |
 | `showSituationChecklist` | Present multi-select dialog of common tax situations, save selections to state |
 | `readInstructions` | Look up 1040 instructions by section or page range from the IRS instructions PDF |
+| `calculateLine` | Perform simple math operations (add, subtract, min, max, etc.) for tax form line calculations |
 
 ### Tool Details
 
-**`showSituationChecklist`**: Uses `@inquirer/prompts` checkbox prompt. Can be called multiple times (initial selection + re-selection later). On submit:
-- Newly selected items → `{ selected: true, processed: false }` — agent will work through them
-- Unchanged selected items → kept as-is (preserves `processed` state)
-- Deselected items → `{ selected: false, processed: false }` — agent removes related data from `TaxpayerProfile` and re-runs calculator
+**Profile tools**: Each profile tool has a typed Zod schema that constrains the LLM's output to match the exact field names and types expected by the calculator. This prevents field-name mismatches (e.g., `charitableNonCash` vs `charitableContributions`) that occurred with the previous untyped `updateProfile` tool. The `DeductionsSchema` discriminated union is split into two separate tools (`setStandardDeduction` / `setItemizedDeductions`) because Gemini's function-calling adapter does not support `oneOf`/`anyOf` schemas.
+
+All profile tools return LangGraph `Command` objects to update state directly via `ToolNode`, with a descriptive `ToolMessage` so the LLM knows the operation succeeded.
+
+**`showSituationChecklist`**: Uses `@inquirer/prompts` checkbox prompt. Can be called multiple times (initial selection + re-selection later). Returns a `Command` that updates `taxSituations` in state. The agent tracks which situations it has already addressed through conversation context.
 
 **`fillPDF`**: Called once at the end when completion criteria are met. Generates all applicable forms to `output/` directory.
 
@@ -134,18 +174,17 @@ The following common situations are presented to the user after initial document
 1. User provides workspace path
 2. Agent → scanDocuments → finds files
 3. Agent → parseDocument (for each file)
-4. Agent → updateProfile with parsed data
+4. Agent → typed profile tools (addW2, add1099INT, etc.) with parsed data
 5. Agent → showSituationChecklist (multi-select dialog)
 6. User selects applicable situations
 7. Agent works through each selected situation:
-   - Sets situation to in-progress
    - Asks detail questions / requests additional documents
+   - Uses typed profile tools to save data (setItemizedDeductions, setEstimatedPayments, etc.)
    - If user adds docs → agent re-scans and parses new files
-   - Marks situation as processed
 8. Agent → calculateTaxes → shows progress
 9. Agent proactively asks CPA-style questions for optimization
    (e.g., standard vs itemized deduction — runs both and recommends)
-10. Agent loops steps 7-9 until all situations processed
+10. Agent loops steps 7-9 until all situations addressed
 11. Agent → validateProfile → fix any consistency errors
 12. Agent → calculateTaxes → verify 100% complete, no errors
 13. Agent → fillPDF → generates final PDFs
@@ -195,9 +234,11 @@ ai-tax-filing/
 │   ├── tools/
 │   │   ├── scan-documents.ts
 │   │   ├── parse-document.ts
-│   │   ├── update-profile.ts
+│   │   ├── profile-tools.ts       # 14 typed profile tools (addW2, setFilingStatus, etc.)
+│   │   ├── update-profile.ts      # Legacy merge logic (used by calculate-taxes normalizer)
 │   │   ├── validate-profile.ts
 │   │   ├── calculate-taxes.ts
+│   │   ├── calculate-line.ts
 │   │   ├── fill-pdf.ts
 │   │   ├── show-progress.ts
 │   │   ├── show-situation-checklist.ts

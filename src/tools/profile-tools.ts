@@ -1,0 +1,378 @@
+import { tool } from '@langchain/core/tools';
+import { z } from 'zod';
+import { Command, getCurrentTaskInput } from '@langchain/langgraph';
+import type { RunnableConfig } from '@langchain/core/runnables';
+import type { TaxpayerProfile, Income } from '../models/taxpayer-profile.js';
+import {
+  AddressSchema,
+  PersonInfoSchema,
+  FilingStatusSchema,
+  DependentSchema,
+  ItemizedDeductionsSchema,
+  EstimatedPaymentsSchema,
+} from '../models/taxpayer-profile.js';
+import {
+  W2DataSchema,
+  Interest1099DataSchema,
+  Dividend1099DataSchema,
+  SelfEmploymentDataSchema,
+  CapitalGainsDataSchema,
+  Distribution1099RDataSchema,
+  SSA1099DataSchema,
+} from '../models/tax-documents.js';
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+function getProfile(): Partial<TaxpayerProfile> {
+  const state = getCurrentTaskInput<{ taxpayerProfile: Partial<TaxpayerProfile> }>();
+  return state?.taxpayerProfile ?? {};
+}
+
+function ensureIncome(profile: Partial<TaxpayerProfile>): Income {
+  return profile.income ?? {
+    wages: [], interest: [], dividends: [], selfEmployment: [], capitalGains: [], otherIncome: [],
+  };
+}
+
+/** Build a Command that updates the taxpayer profile and sends a ToolMessage. */
+function profileCommand(
+  updated: Partial<TaxpayerProfile>,
+  message: string,
+  config: RunnableConfig,
+): Command {
+  return new Command({
+    update: {
+      taxpayerProfile: updated,
+      messages: [{
+        role: 'tool' as const,
+        content: message,
+        tool_call_id: (config as any).toolCall?.id,
+      }],
+    },
+  });
+}
+
+// ---------------------------------------------------------------------------
+// addW2
+// ---------------------------------------------------------------------------
+
+export const addW2Tool = tool(
+  async ({ data }, config: RunnableConfig) => {
+    const profile = getProfile();
+    const income = ensureIncome(profile);
+    income.wages = [...income.wages, data];
+    const updated = { ...profile, income };
+    return profileCommand(updated, `Added W-2 from ${data.employer.name}: $${data.wages.toLocaleString()} wages, $${data.federalWithheld.toLocaleString()} withheld.`, config);
+  },
+  {
+    name: 'addW2',
+    description: 'Add a W-2 wage statement to the taxpayer profile.',
+    schema: z.object({
+      data: W2DataSchema.describe('W-2 data with employer, employee, wages, withholding, etc.'),
+    }),
+  },
+);
+
+// ---------------------------------------------------------------------------
+// add1099INT
+// ---------------------------------------------------------------------------
+
+export const add1099INTTool = tool(
+  async ({ data }, config: RunnableConfig) => {
+    const profile = getProfile();
+    const income = ensureIncome(profile);
+    income.interest = [...income.interest, data];
+    const updated = { ...profile, income };
+    return profileCommand(updated, `Added 1099-INT from ${data.payerName}: $${data.interestIncome.toLocaleString()} interest income.`, config);
+  },
+  {
+    name: 'add1099INT',
+    description: 'Add a 1099-INT interest income statement to the taxpayer profile.',
+    schema: z.object({
+      data: Interest1099DataSchema.describe('1099-INT data with payer name and interest income'),
+    }),
+  },
+);
+
+// ---------------------------------------------------------------------------
+// add1099DIV
+// ---------------------------------------------------------------------------
+
+export const add1099DIVTool = tool(
+  async ({ data }, config: RunnableConfig) => {
+    const profile = getProfile();
+    const income = ensureIncome(profile);
+    income.dividends = [...income.dividends, data];
+    const updated = { ...profile, income };
+    return profileCommand(updated, `Added 1099-DIV from ${data.payerName}: $${data.ordinaryDividends.toLocaleString()} ordinary dividends.`, config);
+  },
+  {
+    name: 'add1099DIV',
+    description: 'Add a 1099-DIV dividend income statement to the taxpayer profile.',
+    schema: z.object({
+      data: Dividend1099DataSchema.describe('1099-DIV data with payer name and dividend amounts'),
+    }),
+  },
+);
+
+// ---------------------------------------------------------------------------
+// add1099NEC
+// ---------------------------------------------------------------------------
+
+export const add1099NECTool = tool(
+  async ({ data }, config: RunnableConfig) => {
+    const profile = getProfile();
+    const income = ensureIncome(profile);
+    income.selfEmployment = [...income.selfEmployment, data];
+    const updated = { ...profile, income };
+    return profileCommand(updated, `Added 1099-NEC from ${data.payerName}: $${data.nonemployeeCompensation.toLocaleString()} self-employment income.`, config);
+  },
+  {
+    name: 'add1099NEC',
+    description: 'Add a 1099-NEC self-employment income statement to the taxpayer profile.',
+    schema: z.object({
+      data: SelfEmploymentDataSchema.describe('1099-NEC data with payer name and compensation'),
+    }),
+  },
+);
+
+// ---------------------------------------------------------------------------
+// add1099B
+// ---------------------------------------------------------------------------
+
+export const add1099BTool = tool(
+  async ({ data }, config: RunnableConfig) => {
+    const profile = getProfile();
+    const income = ensureIncome(profile);
+    income.capitalGains = [...income.capitalGains, data];
+    const updated = { ...profile, income };
+    const txCount = data.transactions.length;
+    return profileCommand(updated, `Added 1099-B with ${txCount} capital gain transaction(s).`, config);
+  },
+  {
+    name: 'add1099B',
+    description: 'Add a 1099-B capital gains statement to the taxpayer profile.',
+    schema: z.object({
+      data: CapitalGainsDataSchema.describe('1099-B data with array of capital gain transactions'),
+    }),
+  },
+);
+
+// ---------------------------------------------------------------------------
+// add1099R
+// ---------------------------------------------------------------------------
+
+export const add1099RTool = tool(
+  async ({ data }, config: RunnableConfig) => {
+    const profile = getProfile();
+    const income = ensureIncome(profile);
+    if (data.isIRA) {
+      income.iraDistributions = [...(income.iraDistributions ?? []), data];
+    } else {
+      income.pensionAnnuities = [...(income.pensionAnnuities ?? []), data];
+    }
+    const updated = { ...profile, income };
+    const kind = data.isIRA ? 'IRA distribution' : 'pension/annuity';
+    return profileCommand(updated, `Added 1099-R from ${data.payerName}: $${data.grossDistribution.toLocaleString()} ${kind}.`, config);
+  },
+  {
+    name: 'add1099R',
+    description: 'Add a 1099-R distribution (IRA or pension/annuity) to the taxpayer profile.',
+    schema: z.object({
+      data: Distribution1099RDataSchema.describe('1099-R data with payer, distribution amount, and IRA flag'),
+    }),
+  },
+);
+
+// ---------------------------------------------------------------------------
+// addSSA1099
+// ---------------------------------------------------------------------------
+
+export const addSSA1099Tool = tool(
+  async ({ data }, config: RunnableConfig) => {
+    const profile = getProfile();
+    const income = ensureIncome(profile);
+    income.socialSecurity = [...(income.socialSecurity ?? []), data];
+    const updated = { ...profile, income };
+    return profileCommand(updated, `Added SSA-1099: $${data.totalBenefits.toLocaleString()} Social Security benefits.`, config);
+  },
+  {
+    name: 'addSSA1099',
+    description: 'Add an SSA-1099 Social Security benefits statement to the taxpayer profile.',
+    schema: z.object({
+      data: SSA1099DataSchema.describe('SSA-1099 data with total benefits and voluntary withholding'),
+    }),
+  },
+);
+
+// ---------------------------------------------------------------------------
+// setFilingStatus
+// ---------------------------------------------------------------------------
+
+export const setFilingStatusTool = tool(
+  async ({ filingStatus }, config: RunnableConfig) => {
+    const profile = getProfile();
+    const updated = { ...profile, filingStatus };
+    return profileCommand(updated, `Filing status set to "${filingStatus}".`, config);
+  },
+  {
+    name: 'setFilingStatus',
+    description: 'Set the filing status for the tax return.',
+    schema: z.object({
+      filingStatus: FilingStatusSchema.describe('Filing status: single, married-filing-jointly, married-filing-separately, head-of-household, or qualifying-surviving-spouse'),
+    }),
+  },
+);
+
+// ---------------------------------------------------------------------------
+// setTaxpayerInfo
+// ---------------------------------------------------------------------------
+
+const TaxpayerInfoInputSchema = z.object({
+  taxpayer: PersonInfoSchema.describe('Primary taxpayer: firstName, lastName, dateOfBirth, address, optional ssn/isOver65/isBlind'),
+  spouse: PersonInfoSchema.optional().describe('Spouse info (required for married filing statuses)'),
+});
+
+export const setTaxpayerInfoTool = tool(
+  async ({ taxpayer, spouse }, config: RunnableConfig) => {
+    const profile = getProfile();
+    const updated = { ...profile, taxpayer, spouse };
+    const names = [taxpayer.firstName];
+    if (spouse) names.push(spouse.firstName);
+    return profileCommand(updated, `Taxpayer info set for ${names.join(' and ')}.`, config);
+  },
+  {
+    name: 'setTaxpayerInfo',
+    description: 'Set the primary taxpayer (and optional spouse) personal information.',
+    schema: TaxpayerInfoInputSchema,
+  },
+);
+
+// ---------------------------------------------------------------------------
+// setDependents
+// ---------------------------------------------------------------------------
+
+export const setDependentsTool = tool(
+  async ({ dependents }, config: RunnableConfig) => {
+    const profile = getProfile();
+    const updated = { ...profile, dependents };
+    return profileCommand(updated, `Set ${dependents.length} dependent(s): ${dependents.map(d => d.firstName).join(', ') || 'none'}.`, config);
+  },
+  {
+    name: 'setDependents',
+    description: 'Set the list of dependents for the tax return. Replaces any previously set dependents.',
+    schema: z.object({
+      dependents: z.array(DependentSchema).describe('Array of dependents with firstName, lastName, dateOfBirth, relationship'),
+    }),
+  },
+);
+
+// ---------------------------------------------------------------------------
+// setStandardDeduction
+// ---------------------------------------------------------------------------
+
+export const setStandardDeductionTool = tool(
+  async (_input, config: RunnableConfig) => {
+    const profile = getProfile();
+    const updated = { ...profile, deductions: { strategy: 'standard' as const } };
+    return profileCommand(updated, 'Deduction strategy set to standard deduction.', config);
+  },
+  {
+    name: 'setStandardDeduction',
+    description: 'Choose the standard deduction for the tax return.',
+    schema: z.object({}),
+  },
+);
+
+// ---------------------------------------------------------------------------
+// setItemizedDeductions
+// ---------------------------------------------------------------------------
+
+export const setItemizedDeductionsTool = tool(
+  async ({ itemized }, config: RunnableConfig) => {
+    const profile = getProfile();
+    const updated = {
+      ...profile,
+      deductions: { strategy: 'itemized' as const, itemized },
+    };
+    const parts: string[] = [];
+    if (itemized.medicalExpenses) parts.push(`medical: $${itemized.medicalExpenses.toLocaleString()}`);
+    if (itemized.stateAndLocalTaxes) parts.push(`SALT: $${itemized.stateAndLocalTaxes.toLocaleString()}`);
+    if (itemized.mortgageInterest) parts.push(`mortgage: $${itemized.mortgageInterest.toLocaleString()}`);
+    if (itemized.charitableContributions) parts.push(`charity: $${itemized.charitableContributions.toLocaleString()}`);
+    if (itemized.otherDeductions) parts.push(`other: $${itemized.otherDeductions.toLocaleString()}`);
+    return profileCommand(updated, `Itemized deductions set: ${parts.join(', ') || 'none'}.`, config);
+  },
+  {
+    name: 'setItemizedDeductions',
+    description: 'Choose itemized deductions and set the amounts. Use the canonical field names: medicalExpenses, stateAndLocalTaxes, mortgageInterest, charitableContributions, otherDeductions.',
+    schema: z.object({
+      itemized: ItemizedDeductionsSchema.describe('Itemized deduction amounts'),
+    }),
+  },
+);
+
+// ---------------------------------------------------------------------------
+// setEstimatedPayments
+// ---------------------------------------------------------------------------
+
+export const setEstimatedPaymentsTool = tool(
+  async ({ estimatedPayments }, config: RunnableConfig) => {
+    const profile = getProfile();
+    const updated = { ...profile, estimatedPayments };
+    const total = (estimatedPayments.q1 ?? 0) + (estimatedPayments.q2 ?? 0)
+      + (estimatedPayments.q3 ?? 0) + (estimatedPayments.q4 ?? 0)
+      + (estimatedPayments.priorYearOverpayment ?? 0);
+    return profileCommand(updated, `Estimated payments set: $${total.toLocaleString()} total.`, config);
+  },
+  {
+    name: 'setEstimatedPayments',
+    description: 'Set estimated tax payments (quarterly and/or prior year overpayment).',
+    schema: z.object({
+      estimatedPayments: EstimatedPaymentsSchema.describe('Estimated payments: q1, q2, q3, q4, priorYearOverpayment'),
+    }),
+  },
+);
+
+// ---------------------------------------------------------------------------
+// addMiscData — catch-all for less common document types
+// ---------------------------------------------------------------------------
+
+export const addMiscDataTool = tool(
+  async ({ key, data }, config: RunnableConfig) => {
+    const profile = getProfile();
+    const updated = { ...profile, [key]: data };
+    return profileCommand(updated, `Added miscellaneous data under key "${key}".`, config);
+  },
+  {
+    name: 'addMiscData',
+    description: 'Add miscellaneous data to the profile for document types not covered by other tools (e.g., educationExpenses, schedule1A). Use a descriptive key name.',
+    schema: z.object({
+      key: z.string().describe('Profile key to store data under (e.g., "educationExpenses", "schedule1A")'),
+      data: z.any().describe('The data object to store'),
+    }),
+  },
+);
+
+// ---------------------------------------------------------------------------
+// Export all profile tools as an array for easy registration
+// ---------------------------------------------------------------------------
+
+export const profileTools = [
+  addW2Tool,
+  add1099INTTool,
+  add1099DIVTool,
+  add1099NECTool,
+  add1099BTool,
+  add1099RTool,
+  addSSA1099Tool,
+  setFilingStatusTool,
+  setTaxpayerInfoTool,
+  setDependentsTool,
+  setStandardDeductionTool,
+  setItemizedDeductionsTool,
+  setEstimatedPaymentsTool,
+  addMiscDataTool,
+];

@@ -32,12 +32,12 @@ describe('formatProgress', () => {
     expect(formatProgress(status, [])).toContain('AGI exceeds total income');
   });
 
-  it('shows situation progress', () => {
+  it('shows selected situations', () => {
     const status: FilingFormStatus = { form1040: [], schedules: {}, completionPct: 50, validationErrors: [] };
     const situations: TaxSituation[] = [
-      { id: 'mortgage', label: 'Mortgage interest', selected: true, processed: true },
-      { id: 'donations', label: 'Charitable donations', selected: true, processed: false },
-      { id: 'salt', label: 'SALT', selected: false, processed: false },
+      { id: 'mortgage', label: 'Mortgage interest', selected: true },
+      { id: 'donations', label: 'Charitable donations', selected: true },
+      { id: 'salt', label: 'SALT', selected: false },
     ];
     const output = formatProgress(status, situations);
     expect(output).toContain('Mortgage interest');

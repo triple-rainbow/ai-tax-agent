@@ -76,7 +76,9 @@ npx ai-tax-filing --workspace ./my-taxes-2025
 
 ### 4. Answer questions
 
-The tool will ask you clarifying questions when needed (filing status, dependents, deduction preferences, etc.). It will also recommend the optimal filing status and deduction strategy based on your documents.
+The tool will ask you clarifying questions when needed (filing status, dependents, deduction preferences, etc.). It will also recommend the optimal filing strategy based on your documents.
+
+**Privacy**: The tool never asks you to type in SSNs. SSNs in your documents are automatically redacted before being sent to the LLM. The final PDF leaves SSN fields as "FILL IN" for you to complete by hand. The agent only collects information that affects tax calculations — names, dates of birth, and dependent relationships.
 
 ### 5. Get your results
 
@@ -198,7 +200,7 @@ Key parameters used by the calculator (from `tax-rules/2025.json`):
 ## Development
 
 ```bash
-npm test           # run tests (113 tests)
+npm test           # run tests
 npm run test:watch # run tests in watch mode
 npm run build      # compile TypeScript
 npm start          # run the tool via tsx
@@ -207,13 +209,17 @@ npm start          # run the tool via tsx
 ### Architecture
 
 ```
-documents/ → [LLM Parser] → [Normalizer] → [Calculator] → [PDF Filler] → output/
-                                                ↑
-                                          Pure TypeScript
-                                          (no LLM calls)
+User ⇄ Agent (LangGraph ReAct loop) ⇄ Tools
+                                         ├── parseDocument (LLM + SSN redaction + caching)
+                                         ├── profile tools (14 typed tools: addW2, setFilingStatus, etc.)
+                                         ├── calculateTaxes (deterministic, no LLM)
+                                         ├── fillPDF (deterministic, no LLM)
+                                         └── ... (22 tools total)
 ```
 
-- **Parser**: LLM extracts structured data from documents
-- **Normalizer**: Builds a `TaxpayerProfile` from parsed data, asks clarifying questions
-- **Calculator**: Deterministic tax math — multi-pass computation with 14 steps
-- **Filler**: Writes results to PDF forms and generates a plain-text summary
+The graph has three nodes: **agent** (LLM), **tools** (`ToolNode`), and **humanInput** (`interrupt`). Tools that modify state (profile tools, situation checklist) return LangGraph `Command` objects to update state directly, with a `ToolMessage` so the LLM sees a clear response.
+
+- **Agent**: LangGraph `StateGraph` with a ReAct loop — decides what to do next (parse, ask, calculate, fill)
+- **Profile tools**: 14 typed tools with Zod schemas that constrain LLM output to match exact field names and types. Split from a single `updateProfile` tool to prevent field-name mismatches and leverage function-calling schema validation.
+- **State updates**: Tools return `Command({ update: { ... }, messages: [ToolMessage] })` — no intermediate processing node needed.
+- **Privacy**: SSNs redacted from document text before LLM sees it; never collected via chat

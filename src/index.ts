@@ -21,6 +21,9 @@ async function main() {
     configurable: { thread_id: `tax-${Date.now()}` },
   };
 
+  // Track how many messages we've already printed to avoid duplicates
+  let printedUpTo = 0;
+
   // Start the graph with an initial message
   let streamResult = await graph.stream(
     {
@@ -29,21 +32,28 @@ async function main() {
         content: `I'd like to file my 2025 tax return. My workspace is at ${resolvedPath}. Please start by scanning my documents.`,
       }],
     },
-    { ...threadConfig, streamMode: 'values' as const },
+    { ...threadConfig, streamMode: 'values' as const, recursionLimit: 100 },
   );
 
   while (true) {
     for await (const state of streamResult) {
       const messages = state.messages;
-      if (messages.length > 0) {
-        const lastMsg = messages[messages.length - 1];
-        if (lastMsg.content && typeof lastMsg.content === 'string' && lastMsg._getType?.() === 'ai') {
-          // Only print non-tool-call AI messages
-          if (!(lastMsg as any).tool_calls?.length) {
-            console.log(`\nAgent: ${lastMsg.content}\n`);
+      if (!messages?.length) continue;
+      // Only process messages we haven't seen yet
+      for (let i = printedUpTo; i < messages.length; i++) {
+        const msg = messages[i];
+        if (msg._getType?.() === 'ai') {
+          const text = typeof msg.content === 'string'
+            ? msg.content
+            : Array.isArray(msg.content)
+              ? msg.content.filter((c: any) => typeof c === 'string' || c?.type === 'text').map((c: any) => typeof c === 'string' ? c : c.text).join('')
+              : '';
+          if (text.trim()) {
+            console.log(`\nAgent: ${text.trim()}\n`);
           }
         }
       }
+      printedUpTo = messages.length;
     }
 
     // Check if we're at an interrupt (need user input)
@@ -65,7 +75,7 @@ async function main() {
     // Resume the graph with user input
     streamResult = await graph.stream(
       new Command({ resume: userInput }),
-      { ...threadConfig, streamMode: 'values' as const },
+      { ...threadConfig, streamMode: 'values' as const, recursionLimit: 100 },
     );
   }
 }

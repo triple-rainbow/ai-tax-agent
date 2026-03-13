@@ -26,7 +26,7 @@ export type Address = z.infer<typeof AddressSchema>;
 export const PersonInfoSchema = z.object({
   firstName: z.string(),
   lastName: z.string(),
-  ssn: z.string(),
+  ssn: z.string().optional(),
   dateOfBirth: z.string(),
   address: AddressSchema,
   isOver65: z.boolean().optional(),
@@ -40,7 +40,7 @@ export type PersonInfo = z.infer<typeof PersonInfoSchema>;
 export const DependentSchema = z.object({
   firstName: z.string(),
   lastName: z.string(),
-  ssn: z.string(),
+  ssn: z.string().optional(),
   dateOfBirth: z.string(),
   relationship: z.string(),
 });

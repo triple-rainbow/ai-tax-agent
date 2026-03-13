@@ -6,27 +6,29 @@ import { AgentState, isComplete } from './state.js';
 import { buildSystemPrompt } from './system-prompt.js';
 import { scanDocumentsTool } from '../tools/scan-documents.js';
 import { createParseDocumentTool } from '../tools/parse-document.js';
-import { updateProfileTool } from '../tools/update-profile.js';
+import { profileTools } from '../tools/profile-tools.js';
 import { validateProfileTool } from '../tools/validate-profile.js';
 import { calculateTaxesTool } from '../tools/calculate-taxes.js';
 import { fillPDFTool } from '../tools/fill-pdf.js';
 import { showProgressTool } from '../tools/show-progress.js';
 import { showSituationChecklistTool } from '../tools/show-situation-checklist.js';
 import { readInstructionsTool } from '../tools/read-instructions.js';
+import { calculateLineTool } from '../tools/calculate-line.js';
 
 export function createTaxAgentGraph(model: BaseChatModel, workspacePath: string) {
-  const parseDocumentTool = createParseDocumentTool(model);
+  const parseDocumentTool = createParseDocumentTool(model, workspacePath);
 
   const tools = [
     scanDocumentsTool,
     parseDocumentTool,
-    updateProfileTool,
+    ...profileTools,
     validateProfileTool,
     calculateTaxesTool,
     fillPDFTool,
     showProgressTool,
     showSituationChecklistTool,
     readInstructionsTool,
+    calculateLineTool,
   ];
 
   const toolNode = new ToolNode(tools);
@@ -38,8 +40,26 @@ export function createTaxAgentGraph(model: BaseChatModel, workspacePath: string)
       { role: 'system' as const, content: systemPrompt },
       ...state.messages,
     ];
-    const response = await modelWithTools.invoke(messages);
-    return { messages: [response] };
+
+    // Retry on transient Gemini API errors (e.g. UNEXPECTED_TOOL_CALL returns
+    // no content, causing @langchain/google-genai to crash accessing .parts)
+    const MAX_RETRIES = 3;
+    for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
+      try {
+        const response = await modelWithTools.invoke(messages);
+        return { messages: [response] };
+      } catch (err: any) {
+        const isRetryable = err.message?.includes("reading 'parts'");
+        if (isRetryable && attempt < MAX_RETRIES) {
+          console.warn(`Model invocation failed (attempt ${attempt}/${MAX_RETRIES}), retrying...`);
+          continue;
+        }
+        throw err;
+      }
+    }
+
+    // Unreachable, but satisfies TypeScript
+    throw new Error('Agent node failed after retries');
   }
 
   function humanInputNode(state: typeof AgentState.State) {
@@ -64,7 +84,7 @@ export function createTaxAgentGraph(model: BaseChatModel, workspacePath: string)
     }
 
     // Check completion criteria
-    if (isComplete(state.filingStatus, state.taxSituations, state.pdfFilled)) {
+    if (isComplete(state.filingStatus, state.pdfFilled)) {
       return '__end__';
     }
 

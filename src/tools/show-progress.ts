@@ -1,5 +1,6 @@
 import { tool } from '@langchain/core/tools';
 import { z } from 'zod';
+import { getCurrentTaskInput } from '@langchain/langgraph';
 import type { FilingFormStatus, TaxSituation } from '../agent/state.js';
 
 export function formatProgress(status: FilingFormStatus, situations: TaxSituation[]): string {
@@ -40,10 +41,9 @@ export function formatProgress(status: FilingFormStatus, situations: TaxSituatio
   const selected = situations.filter(s => s.selected);
   if (selected.length > 0) {
     lines.push('');
-    lines.push('Tax Situations:');
+    lines.push('Tax Situations (selected):');
     for (const s of selected) {
-      const icon = s.processed ? '✓' : '○';
-      lines.push(`  ${icon} ${s.label}${s.processed ? ' (done)' : ' (pending)'}`);
+      lines.push(`  • ${s.label}${s.relatedSchedule ? ` (${s.relatedSchedule})` : ''}`);
     }
   }
 
@@ -51,17 +51,15 @@ export function formatProgress(status: FilingFormStatus, situations: TaxSituatio
 }
 
 export const showProgressTool = tool(
-  async ({ filingStatusJson, situationsJson }): Promise<string> => {
-    const filingStatus = JSON.parse(filingStatusJson) as FilingFormStatus;
-    const situations = JSON.parse(situationsJson) as TaxSituation[];
+  async (): Promise<string> => {
+    const state = getCurrentTaskInput<{ filingStatus: FilingFormStatus; taxSituations: TaxSituation[] }>();
+    const filingStatus = state?.filingStatus ?? { form1040: [], schedules: {}, completionPct: 0, validationErrors: [] };
+    const situations = state?.taxSituations ?? [];
     return formatProgress(filingStatus, situations);
   },
   {
     name: 'showProgress',
-    description: 'Display the current filing progress to the user, including form completion percentage, missing lines, validation errors, and tax situation status.',
-    schema: z.object({
-      filingStatusJson: z.string().describe('JSON string of the current FilingFormStatus'),
-      situationsJson: z.string().describe('JSON string of the current TaxSituation array'),
-    }),
+    description: 'Display the current filing progress to the user, including form completion percentage, missing lines, validation errors, and tax situation status. No arguments needed — reads from state.',
+    schema: z.object({}),
   },
 );

@@ -1,9 +1,14 @@
 import fs from 'fs/promises';
 import path from 'path';
+import { fileURLToPath } from 'url';
 import type { TaxResult } from '../models/tax-result.js';
 import { mapResultToFields } from './field-maps/form-1040.js';
 import { fillPdf } from './fill-pdf.js';
 import { writeSummary } from './summary-writer.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+/** Default forms directory: <project-root>/forms */
+const DEFAULT_FORMS_DIR = path.resolve(__dirname, '../../forms');
 
 /** Map from formId to the PDF template filename in forms/ */
 const FORM_TEMPLATES: Record<string, string> = {
@@ -13,6 +18,8 @@ const FORM_TEMPLATES: Record<string, string> = {
   scheduleC: 'f1040sc-2025.pdf',
   scheduleD: 'f1040sd-2025.pdf',
   schedule1: 'f1040s1-2025.pdf',
+  schedule1A: 'f1040s1a-2025.pdf',
+  scheduleSE: 'f1040sse-2025.pdf',
 };
 
 /** Map from formId to the field-mapping function */
@@ -40,19 +47,13 @@ export async function fillAllForms(
   const outputDir = path.join(workspacePath, 'output');
   await fs.mkdir(outputDir, { recursive: true });
 
-  const resolvedFormsDir = formsDir ?? path.join(workspacePath, 'forms');
+  const resolvedFormsDir = formsDir ?? DEFAULT_FORMS_DIR;
   const filledFiles: string[] = [];
 
   for (const formResult of result.forms) {
     const templateFile = FORM_TEMPLATES[formResult.formId];
     if (!templateFile) {
       console.warn(`No PDF template configured for form: ${formResult.formId}`);
-      continue;
-    }
-
-    const mapper = FIELD_MAPPERS[formResult.formId];
-    if (!mapper) {
-      console.warn(`No field mapper configured for form: ${formResult.formId}`);
       continue;
     }
 
@@ -66,7 +67,16 @@ export async function fillAllForms(
       continue;
     }
 
-    const fieldValues = mapper(formResult.lineItems);
+    const mapper = FIELD_MAPPERS[formResult.formId];
+    // Use specific mapper when available; otherwise fall back to line IDs as
+    // field names so the form is still attempted (pdf-lib ignores unknown fields).
+    const fieldValues = mapper
+      ? mapper(formResult.lineItems)
+      : Object.fromEntries(
+          formResult.lineItems
+            .filter(li => li.value !== 0)
+            .map(li => [li.line, String(li.value)]),
+        );
     const fieldCount = Object.keys(fieldValues).length;
     console.log(`  Filling ${templateFile} (${fieldCount} fields)...`);
     for (const [pdfField, value] of Object.entries(fieldValues)) {

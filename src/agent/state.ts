@@ -25,33 +25,27 @@ export interface TaxSituation {
   label: string;
   relatedSchedule?: string;
   selected: boolean;
-  processed: boolean;
 }
 
 export const DEFAULT_TAX_SITUATIONS: TaxSituation[] = [
-  { id: 'mortgage', label: 'Mortgage interest', relatedSchedule: 'Schedule A', selected: false, processed: false },
-  { id: 'donations', label: 'Charitable donations', relatedSchedule: 'Schedule A', selected: false, processed: false },
-  { id: 'salt', label: 'State/local tax payments (SALT)', relatedSchedule: 'Schedule A', selected: false, processed: false },
-  { id: 'medical', label: 'Medical expenses', relatedSchedule: 'Schedule A', selected: false, processed: false },
-  { id: 'student_loan', label: 'Student loan interest', relatedSchedule: 'Schedule 1', selected: false, processed: false },
-  { id: 'educator', label: 'Educator expenses', relatedSchedule: 'Schedule 1', selected: false, processed: false },
-  { id: 'hsa', label: 'HSA contributions', selected: false, processed: false },
-  { id: 'ira_401k', label: 'IRA/401k contributions', selected: false, processed: false },
-  { id: 'estimated_payments', label: 'Estimated tax payments', selected: false, processed: false },
-  { id: 'child_care', label: 'Child care expenses', selected: false, processed: false },
-  { id: 'home_office', label: 'Home office (self-employed)', relatedSchedule: 'Schedule C', selected: false, processed: false },
-  { id: 'marketplace_insurance', label: 'Health insurance via marketplace', selected: false, processed: false },
+  { id: 'mortgage', label: 'Mortgage interest', relatedSchedule: 'Schedule A', selected: false },
+  { id: 'donations', label: 'Charitable donations', relatedSchedule: 'Schedule A', selected: false },
+  { id: 'salt', label: 'State/local tax payments (SALT)', relatedSchedule: 'Schedule A', selected: false },
+  { id: 'medical', label: 'Medical expenses', relatedSchedule: 'Schedule A', selected: false },
+  { id: 'student_loan', label: 'Student loan interest', relatedSchedule: 'Schedule 1', selected: false },
+  { id: 'educator', label: 'Educator expenses', relatedSchedule: 'Schedule 1', selected: false },
+  { id: 'hsa', label: 'HSA contributions', selected: false },
+  { id: 'ira_401k', label: 'IRA/401k contributions', selected: false },
+  { id: 'estimated_payments', label: 'Estimated tax payments', selected: false },
+  { id: 'child_care', label: 'Child care expenses', selected: false },
+  { id: 'home_office', label: 'Home office (self-employed)', relatedSchedule: 'Schedule C', selected: false },
+  { id: 'marketplace_insurance', label: 'Health insurance via marketplace', selected: false },
 ];
 
-export function allSituationsProcessed(situations: TaxSituation[]): boolean {
-  return situations.filter(s => s.selected).every(s => s.processed);
-}
-
-export function isComplete(filingStatus: FilingFormStatus, taxSituations: TaxSituation[], pdfFilled: boolean): boolean {
+export function isComplete(filingStatus: FilingFormStatus, pdfFilled: boolean): boolean {
   return (
     filingStatus.completionPct === 100 &&
     filingStatus.validationErrors.length === 0 &&
-    allSituationsProcessed(taxSituations) &&
     pdfFilled
   );
 }

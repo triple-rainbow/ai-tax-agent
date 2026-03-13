@@ -1,5 +1,6 @@
 import { tool } from '@langchain/core/tools';
 import { z } from 'zod';
+import { getCurrentTaskInput } from '@langchain/langgraph';
 import type { TaxpayerProfile } from '../models/taxpayer-profile.js';
 
 export function validateProfileData(profile: Partial<TaxpayerProfile>): string[] {
@@ -14,7 +15,6 @@ export function validateProfileData(profile: Partial<TaxpayerProfile>): string[]
   } else {
     if (!profile.taxpayer.firstName) errors.push('Missing taxpayer first name');
     if (!profile.taxpayer.lastName) errors.push('Missing taxpayer last name');
-    if (!profile.taxpayer.ssn) errors.push('Missing taxpayer SSN');
     if (!profile.taxpayer.dateOfBirth) errors.push('Missing taxpayer date of birth');
     if (!profile.taxpayer.address) errors.push('Missing taxpayer address');
   }
@@ -37,16 +37,15 @@ export function validateProfileData(profile: Partial<TaxpayerProfile>): string[]
 }
 
 export const validateProfileTool = tool(
-  async ({ profileJson }): Promise<string> => {
-    const profile = JSON.parse(profileJson) as Partial<TaxpayerProfile>;
+  async (): Promise<string> => {
+    const state = getCurrentTaskInput<{ taxpayerProfile: Partial<TaxpayerProfile> }>();
+    const profile = state?.taxpayerProfile ?? {};
     const errors = validateProfileData(profile);
     return JSON.stringify({ valid: errors.length === 0, errors });
   },
   {
     name: 'validateProfile',
-    description: 'Check the TaxpayerProfile for data consistency errors. Returns a list of validation errors, or an empty list if valid.',
-    schema: z.object({
-      profileJson: z.string().describe('JSON string of the current TaxpayerProfile'),
-    }),
+    description: 'Check the TaxpayerProfile (from state) for data consistency errors. No arguments needed — reads the profile built up by updateProfile calls. Returns a list of validation errors, or an empty list if valid.',
+    schema: z.object({}),
   },
 );
