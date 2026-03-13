@@ -578,8 +578,10 @@ describe('SALT cap $40,000 (2025)', () => {
     });
     const result = calculateTaxReturn(profile);
     const schedA = result.forms.find(f => f.formId === 'scheduleA')!;
-    const salt = schedA.lineItems.find(l => l.line === 'scheduleA.line5d');
-    expect(salt?.value).toBe(40000); // capped at 40000, not 10000
+    const saltTotal = schedA.lineItems.find(l => l.line === 'scheduleA.line5d');
+    expect(saltTotal?.value).toBe(60000); // uncapped total
+    const saltCapped = schedA.lineItems.find(l => l.line === 'scheduleA.line5e');
+    expect(saltCapped?.value).toBe(40000); // capped at 40000
   });
 
   it('caps SALT at $20,000 for MFS filer', () => {
@@ -603,8 +605,10 @@ describe('SALT cap $40,000 (2025)', () => {
     });
     const result = calculateTaxReturn(profile);
     const schedA = result.forms.find(f => f.formId === 'scheduleA')!;
-    const salt = schedA.lineItems.find(l => l.line === 'scheduleA.line5d');
-    expect(salt?.value).toBe(20000);
+    const saltTotal = schedA.lineItems.find(l => l.line === 'scheduleA.line5d');
+    expect(saltTotal?.value).toBe(30000); // uncapped total
+    const saltCapped = schedA.lineItems.find(l => l.line === 'scheduleA.line5e');
+    expect(saltCapped?.value).toBe(20000); // capped at 20000 for MFS
   });
 });
 

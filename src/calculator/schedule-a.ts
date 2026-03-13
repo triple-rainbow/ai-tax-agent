@@ -22,6 +22,8 @@ export function calculateScheduleA(profile: TaxpayerProfile, agi: number = 0): F
   const itemized = profile.deductions.itemized;
   const items = [];
 
+  // --- Medical and Dental Expenses (Lines 1-4) ---
+
   // Line 1: Medical and dental expenses
   const medicalExpenses = itemized.medicalExpenses ?? 0;
   items.push(lineItem('scheduleA.line1', medicalExpenses, 'Medical and dental expenses'));
@@ -37,27 +39,54 @@ export function calculateScheduleA(profile: TaxpayerProfile, agi: number = 0): F
   const deductibleMedical = Math.max(0, medicalExpenses - medicalThreshold);
   items.push(lineItem('scheduleA.line4', deductibleMedical, 'Deductible medical expenses', ['scheduleA.line1', 'scheduleA.line3']));
 
-  // Line 5d: State and local taxes (capped at SALT limit — $40,000 for 2025)
+  // --- Taxes You Paid (Lines 5-7) ---
+
+  // Line 5d: Total state and local taxes (before cap)
   const saltCap = getSaltCap(profile.filingStatus);
   const saltTotal = itemized.stateAndLocalTaxes ?? 0;
+  items.push(lineItem('scheduleA.line5d', saltTotal, 'State and local taxes (total)', ['scheduleA.line5a', 'scheduleA.line5b', 'scheduleA.line5c']));
+
+  // Line 5e: Smaller of line 5d or $40,000 ($20,000 if MFS)
   const saltDeductible = Math.min(saltTotal, saltCap);
-  items.push(lineItem('scheduleA.line5d', saltDeductible, 'State and local taxes (capped)'));
+  items.push(lineItem('scheduleA.line5e', saltDeductible, 'State and local taxes (capped)'));
 
-  // Line 8b: Mortgage interest
+  // Line 7: Total taxes paid (line 5e + line 6)
+  items.push(lineItem('scheduleA.line7', saltDeductible, 'Total taxes paid', ['scheduleA.line5e']));
+
+  // --- Interest You Paid (Lines 8-10) ---
+
+  // Line 8a: Home mortgage interest reported on Form 1098
   const mortgageInterest = itemized.mortgageInterest ?? 0;
-  items.push(lineItem('scheduleA.line8b', mortgageInterest, 'Home mortgage interest'));
+  items.push(lineItem('scheduleA.line8a', mortgageInterest, 'Home mortgage interest (Form 1098)'));
 
-  // Line 12: Charitable contributions
+  // Line 8e: Add lines 8a through 8c
+  items.push(lineItem('scheduleA.line8e', mortgageInterest, 'Total mortgage interest', ['scheduleA.line8a']));
+
+  // Line 10: Total interest paid (line 8e + line 9)
+  items.push(lineItem('scheduleA.line10', mortgageInterest, 'Total interest paid', ['scheduleA.line8e']));
+
+  // --- Gifts to Charity (Lines 11-14) ---
+
+  // Line 11: Gifts by cash or check
   const charitable = itemized.charitableContributions ?? 0;
-  items.push(lineItem('scheduleA.line12', charitable, 'Charitable contributions'));
+  items.push(lineItem('scheduleA.line11', charitable, 'Gifts by cash or check'));
 
-  // Line 14: Other deductions
+  // Line 14: Total charitable (add lines 11-13)
+  items.push(lineItem('scheduleA.line14', charitable, 'Total gifts to charity', ['scheduleA.line11']));
+
+  // --- Other Itemized Deductions (Line 16) ---
+
+  // Line 16: Other itemized deductions
   const otherDeductions = itemized.otherDeductions ?? 0;
-  items.push(lineItem('scheduleA.line14', otherDeductions, 'Other deductions'));
+  if (otherDeductions > 0) {
+    items.push(lineItem('scheduleA.line16', otherDeductions, 'Other itemized deductions'));
+  }
 
-  // Line 17: Total itemized deductions
+  // --- Total (Line 17) ---
+
+  // Line 17: Total itemized deductions (add lines 4, 7, 10, 14, 15, 16)
   const total = deductibleMedical + saltDeductible + mortgageInterest + charitable + otherDeductions;
-  items.push(lineItem('scheduleA.line17', total, 'Total itemized deductions', ['scheduleA.line4', 'scheduleA.line5d', 'scheduleA.line8b', 'scheduleA.line12', 'scheduleA.line14']));
+  items.push(lineItem('scheduleA.line17', total, 'Total itemized deductions', ['scheduleA.line4', 'scheduleA.line7', 'scheduleA.line10', 'scheduleA.line14', 'scheduleA.line16']));
 
   return { formId: 'scheduleA', lineItems: items };
 }

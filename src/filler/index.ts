@@ -3,6 +3,8 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import type { TaxResult } from '../models/tax-result.js';
 import { mapResultToFields } from './field-maps/form-1040.js';
+import { mapScheduleAToFields } from './field-maps/schedule-a.js';
+import { mapSchedule1ToFields } from './field-maps/schedule-1.js';
 import { fillPdf } from './fill-pdf.js';
 import { writeSummary } from './summary-writer.js';
 
@@ -28,7 +30,8 @@ const FIELD_MAPPERS: Record<
   (lineItems: { line: string; value: number; label: string }[]) => Record<string, string>
 > = {
   '1040': mapResultToFields,
-  // Schedule mappers can be added here as they are implemented
+  scheduleA: mapScheduleAToFields,
+  schedule1: mapSchedule1ToFields,
 };
 
 /**
@@ -77,6 +80,15 @@ export async function fillAllForms(
             .filter(li => li.value !== 0)
             .map(li => [li.line, String(li.value)]),
         );
+    // Skip forms with no meaningful data (all zeros or empty)
+    const hasNonZeroValue = Object.values(fieldValues).some(
+      v => v !== '' && v !== '0' && v !== '0.00',
+    );
+    if (!hasNonZeroValue) {
+      console.log(`  Skipping ${templateFile} (no non-zero values)`);
+      continue;
+    }
+
     const fieldCount = Object.keys(fieldValues).length;
     console.log(`  Filling ${templateFile} (${fieldCount} fields)...`);
     for (const [pdfField, value] of Object.entries(fieldValues)) {

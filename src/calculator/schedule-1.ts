@@ -28,9 +28,14 @@ export function calculateSchedule1(profile: TaxpayerProfile, deps: Schedule1Deps
     items.push(lineItem('schedule1.line8z', otherIncome, 'Other income'));
   }
 
-  // Line 10: Total additional income
+  // Line 9: Total other income (add lines 8a through 8z)
+  if (otherIncome !== 0) {
+    items.push(lineItem('schedule1.line9', otherIncome, 'Total other income', ['schedule1.line8z']));
+  }
+
+  // Line 10: Combine lines 1-7 and 9 (total additional income)
   const totalAdditionalIncome = schedCNetProfit + otherIncome;
-  items.push(lineItem('schedule1.line10', totalAdditionalIncome, 'Total additional income', ['schedule1.line3', 'schedule1.line8z']));
+  items.push(lineItem('schedule1.line10', totalAdditionalIncome, 'Total additional income', ['schedule1.line3', 'schedule1.line9']));
 
   // --- Part II: Adjustments to Income ---
 

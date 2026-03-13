@@ -239,7 +239,7 @@ export function calculateTaxReturn(profile: TaxpayerProfile): TaxResult {
   // Step 13: AMT
   const regularTax = getLine(form1040SecondPass, '1040.line16');
   const taxableIncome = getLine(form1040SecondPass, '1040.line15');
-  const saltDeducted = getLine(scheduleA, 'scheduleA.line5d');
+  const saltDeducted = getLine(scheduleA, 'scheduleA.line5e');
   logDetail(`Step 13: Computing AMT (Form 6251) — regular tax: ${fmtUSD(regularTax)}, SALT deducted: ${fmtUSD(saltDeducted)}...`);
   const form6251 = calculateForm6251(profile, taxableIncome, regularTax, saltDeducted);
   logSchedule('Form 6251 (AMT)', form6251);
