@@ -5,6 +5,16 @@ import type { TaxResult } from '../models/tax-result.js';
 import { mapResultToFields } from './field-maps/form-1040.js';
 import { mapScheduleAToFields } from './field-maps/schedule-a.js';
 import { mapSchedule1ToFields } from './field-maps/schedule-1.js';
+import { mapSchedule2ToFields } from './field-maps/schedule-2.js';
+import { mapSchedule3ToFields } from './field-maps/schedule-3.js';
+import { mapSchedule8812ToFields } from './field-maps/schedule-8812.js';
+import { mapScheduleEToFields } from './field-maps/schedule-e.js';
+import { mapScheduleFToFields } from './field-maps/schedule-f.js';
+import { mapScheduleHToFields } from './field-maps/schedule-h.js';
+import { mapScheduleRToFields } from './field-maps/schedule-r.js';
+import { mapScheduleEIToFields } from './field-maps/schedule-ei.js';
+import { mapScheduleJToFields } from './field-maps/schedule-j.js';
+import { mapForm6251ToFields } from './field-maps/form-6251.js';
 import { fillPdf } from './fill-pdf.js';
 import { writeSummary } from './summary-writer.js';
 
@@ -22,6 +32,16 @@ const FORM_TEMPLATES: Record<string, string> = {
   schedule1: 'f1040s1-2025.pdf',
   schedule1A: 'f1040s1a-2025.pdf',
   scheduleSE: 'f1040sse-2025.pdf',
+  schedule2: 'f1040s2-2025.pdf',
+  schedule3: 'f1040s3-2025.pdf',
+  schedule8812: 'f1040s8-2025.pdf',
+  scheduleE: 'f1040se-2025.pdf',
+  scheduleF: 'f1040sf-2025.pdf',
+  scheduleH: 'f1040sh-2025.pdf',
+  scheduleR: 'f1040sr-2025.pdf',
+  scheduleEI: 'f1040sei-2025.pdf',
+  scheduleJ: 'f1040sj-2025.pdf',
+  form6251: 'f6251-2025.pdf',
 };
 
 /** Map from formId to the field-mapping function */
@@ -32,6 +52,16 @@ const FIELD_MAPPERS: Record<
   '1040': mapResultToFields,
   scheduleA: mapScheduleAToFields,
   schedule1: mapSchedule1ToFields,
+  schedule2: mapSchedule2ToFields,
+  schedule3: mapSchedule3ToFields,
+  schedule8812: mapSchedule8812ToFields,
+  scheduleE: mapScheduleEToFields,
+  scheduleF: mapScheduleFToFields,
+  scheduleH: mapScheduleHToFields,
+  scheduleR: mapScheduleRToFields,
+  scheduleEI: mapScheduleEIToFields,
+  scheduleJ: mapScheduleJToFields,
+  form6251: mapForm6251ToFields,
 };
 
 /**

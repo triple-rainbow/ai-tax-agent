@@ -11,7 +11,9 @@ export interface Form1040Deps {
   schedule1: FormResult;
   scheduleSE: FormResult;
   schedule1A: FormResult;
-  form6251: FormResult;
+  schedule2: FormResult;
+  schedule3: FormResult;
+  schedule8812: FormResult;
   form8863: FormResult;
   socialSecurity: { totalBenefits: number; taxableBenefits: number };
   iraDistributions: { gross: number; taxable: number };
@@ -228,45 +230,30 @@ export function calculateForm1040(profile: TaxpayerProfile, deps: Form1040Deps):
 
   // --- Tax, Credits, Other Taxes (Lines 16-24) ---
 
-  // Line 17: Amount from Schedule 2, Part I (AMT only for now)
-  const amt = getLine(deps.form6251, 'form6251.amt');
-  const line17 = amt;
+  // Line 17: Amount from Schedule 2, Part I, line 3
+  const line17 = getLine(deps.schedule2, 'schedule2.line3');
   if (line17 > 0) {
-    items.push(lineItem('1040.line17', line17, 'Amount from Schedule 2, Part I'));
+    items.push(lineItem('1040.line17', line17, 'Amount from Schedule 2, Part I', ['schedule2.line3']));
   }
 
   // Line 18: Add lines 16 and 17
   const line18 = tax + line17;
   items.push(lineItem('1040.line18', line18, 'Add lines 16 and 17', ['1040.line16', '1040.line17']));
 
-  // Line 19: Child tax credit
-  let childTaxCredit = 0;
-  const qualifyingChildren = profile.dependents.filter(d => {
-    if (!d.dateOfBirth) return false;
-    const birthYear = parseInt(d.dateOfBirth.split('-')[0], 10);
-    return (profile.taxYear - birthYear) < 17;
-  });
-  if (qualifyingChildren.length > 0) {
-    const ctcAmount = taxRules.childTaxCredit.amount;
-    const phaseoutThreshold = (taxRules.childTaxCredit.phaseoutThreshold as Record<string, number>)[filingStatus] ?? 200000;
-    const rawCredit = qualifyingChildren.length * ctcAmount;
-    const excessAgi = Math.max(0, agi - phaseoutThreshold);
-    const phaseoutReduction = Math.floor(excessAgi / 1000) * 50;
-    childTaxCredit = Math.max(0, rawCredit - phaseoutReduction);
-    childTaxCredit = Math.min(childTaxCredit, line18);
-    items.push(lineItem('1040.line19', childTaxCredit, 'Child tax credit', ['dependents']));
+  // Line 19: Child tax credit (from Schedule 8812, line 14)
+  const childTaxCredit = getLine(deps.schedule8812, 'schedule8812.line14');
+  if (childTaxCredit > 0) {
+    items.push(lineItem('1040.line19', childTaxCredit, 'Child tax credit (Schedule 8812)', ['schedule8812.line14']));
   }
 
-  // Line 20: Amount from Schedule 3, Part I (nonrefundable education credits)
-  const eduNonrefundable = getLine(deps.form8863, 'form8863.totalNonrefundable');
-  let educationCreditUsed = 0;
-  if (eduNonrefundable > 0) {
-    educationCreditUsed = Math.min(eduNonrefundable, line18 - childTaxCredit);
-    items.push(lineItem('1040.line20', educationCreditUsed, 'Amount from Schedule 3, Part I'));
+  // Line 20: Amount from Schedule 3, Part I, line 8
+  const schedule3Credits = getLine(deps.schedule3, 'schedule3.line8');
+  if (schedule3Credits > 0) {
+    items.push(lineItem('1040.line20', schedule3Credits, 'Amount from Schedule 3, Part I', ['schedule3.line8']));
   }
 
   // Line 21: Add lines 19 and 20
-  const totalCredits = childTaxCredit + educationCreditUsed;
+  const totalCredits = childTaxCredit + schedule3Credits;
   if (totalCredits > 0) {
     items.push(lineItem('1040.line21', totalCredits, 'Add lines 19 and 20', ['1040.line19', '1040.line20']));
   }
@@ -275,35 +262,10 @@ export function calculateForm1040(profile: TaxpayerProfile, deps: Form1040Deps):
   const line22 = Math.max(0, line18 - totalCredits);
   items.push(lineItem('1040.line22', line22, 'Subtract line 21 from line 18', ['1040.line18', '1040.line21']));
 
-  // Line 23: Other taxes from Schedule 2, Part II (SE tax, Additional Medicare, NIIT)
-  let otherTaxes = 0;
-
-  // Self-employment tax (from Schedule SE)
-  const seTax = getLine(deps.scheduleSE, 'scheduleSE.line6');
-  if (seTax > 0) {
-    otherTaxes += seTax;
-  }
-
-  // Additional Medicare Tax (0.9% on earned income above threshold)
-  const schedCNetProfit = getLine(deps.schedule1, 'schedule1.line3');
-  const additionalMedicareThreshold = (taxRules.additionalMedicareTax.thresholds as Record<string, number>)[filingStatus] ?? 200000;
-  const totalEarnedIncome = totalWages + Math.max(0, schedCNetProfit);
-  if (totalEarnedIncome > additionalMedicareThreshold) {
-    const additionalMedicare = (totalEarnedIncome - additionalMedicareThreshold) * taxRules.additionalMedicareTax.rate;
-    otherTaxes += Math.round(additionalMedicare * 100) / 100;
-  }
-
-  // Net Investment Income Tax (3.8% on lesser of NII or MAGI above threshold)
-  const niitThreshold = (taxRules.netInvestmentIncomeTax.thresholds as Record<string, number>)[filingStatus] ?? 200000;
-  const nii = taxableInterest + ordinaryDividends + Math.max(0, capitalGainLoss);
-  if (nii > 0 && agi > niitThreshold) {
-    const niit = Math.min(nii, agi - niitThreshold) * taxRules.netInvestmentIncomeTax.rate;
-    otherTaxes += Math.round(niit * 100) / 100;
-  }
-
-  otherTaxes = Math.round(otherTaxes * 100) / 100;
+  // Line 23: Other taxes from Schedule 2, Part II, line 21
+  const otherTaxes = getLine(deps.schedule2, 'schedule2.line21');
   if (otherTaxes > 0) {
-    items.push(lineItem('1040.line23', otherTaxes, 'Other taxes (Schedule 2, Part II)'));
+    items.push(lineItem('1040.line23', otherTaxes, 'Other taxes (Schedule 2, Part II)', ['schedule2.line21']));
   }
 
   // Line 24: Total tax (line 22 + line 23)
@@ -350,14 +312,20 @@ export function calculateForm1040(profile: TaxpayerProfile, deps: Form1040Deps):
     items.push(lineItem('1040.line27a', deps.eitcAmount, 'Earned income credit (EIC)'));
   }
 
-  // Line 28: Refundable AOTC
+  // Line 28: Additional child tax credit (from Schedule 8812, line 27)
+  const actc = getLine(deps.schedule8812, 'schedule8812.line27');
+  if (actc > 0) {
+    items.push(lineItem('1040.line28', actc, 'Additional child tax credit (Schedule 8812)', ['schedule8812.line27']));
+  }
+
+  // Line 29: Refundable AOTC (from Form 8863)
   const refundableAOTC = getLine(deps.form8863, 'form8863.totalRefundable');
   if (refundableAOTC > 0) {
-    items.push(lineItem('1040.line28', refundableAOTC, 'Refundable education credit (AOTC)'));
+    items.push(lineItem('1040.line29', refundableAOTC, 'Refundable education credit (AOTC)', ['form8863.totalRefundable']));
   }
 
   // Line 32: Total other payments and refundable credits (lines 27a + 28 + 29 + 30 + 31)
-  const totalOtherPayments = deps.eitcAmount + refundableAOTC;
+  const totalOtherPayments = deps.eitcAmount + actc + refundableAOTC;
   if (totalOtherPayments > 0) {
     items.push(lineItem('1040.line32', totalOtherPayments, 'Total other payments and refundable credits', ['1040.line27a', '1040.line28']));
   }

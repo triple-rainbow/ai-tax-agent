@@ -134,3 +134,58 @@ export const PriorReturnDataSchema = z.object({
 });
 
 export type PriorReturnData = z.infer<typeof PriorReturnDataSchema>;
+
+// --- Rental Property (Schedule E) ---
+
+export const RentalPropertySchema = z.object({
+  address: z.string(),
+  propertyType: z.enum(['single-family', 'multi-family', 'vacation', 'commercial', 'land', 'royalties', 'self-rental', 'other']).optional(),
+  fairRentalDays: z.number().optional(),
+  personalUseDays: z.number().optional(),
+  rentsReceived: z.number(),
+  royaltiesReceived: z.number().optional(),
+  expenses: z.object({
+    advertising: z.number().optional(),
+    auto: z.number().optional(),
+    cleaning: z.number().optional(),
+    commissions: z.number().optional(),
+    insurance: z.number().optional(),
+    legal: z.number().optional(),
+    management: z.number().optional(),
+    mortgageInterest: z.number().optional(),
+    otherInterest: z.number().optional(),
+    repairs: z.number().optional(),
+    supplies: z.number().optional(),
+    taxes: z.number().optional(),
+    utilities: z.number().optional(),
+    depreciation: z.number().optional(),
+    other: z.number().optional(),
+  }).optional(),
+});
+
+export type RentalProperty = z.infer<typeof RentalPropertySchema>;
+
+// --- Farm Income (Schedule F) ---
+
+export const FarmIncomeSchema = z.object({
+  principalCropOrActivity: z.string().optional(),
+  accountingMethod: z.enum(['cash', 'accrual']).optional(),
+  grossIncome: z.number(),              // Schedule F line 9 (gross farm income)
+  totalExpenses: z.number().optional(), // Schedule F line 33 (total farm expenses)
+  netFarmProfit: z.number().optional(), // Schedule F line 34 (net profit/loss, if provided directly)
+});
+
+export type FarmIncome = z.infer<typeof FarmIncomeSchema>;
+
+// --- Household Employee (Schedule H) ---
+
+export const HouseholdEmployeeSchema = z.object({
+  totalCashWages: z.number(),                       // Total cash wages paid
+  socialSecurityWages: z.number().optional(),        // Wages subject to SS tax
+  medicareWages: z.number().optional(),              // Wages subject to Medicare tax
+  federalWithheld: z.number().optional(),            // Federal income tax withheld
+  futaWages: z.number().optional(),                  // Wages subject to FUTA
+  stateUnemploymentContributions: z.number().optional(),
+});
+
+export type HouseholdEmployee = z.infer<typeof HouseholdEmployeeSchema>;

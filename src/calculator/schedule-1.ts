@@ -4,6 +4,8 @@ import { lineItem } from './utils.js';
 
 interface Schedule1Deps {
   scheduleC: FormResult;
+  scheduleE: FormResult;
+  scheduleF: FormResult;
 }
 
 /**
@@ -22,6 +24,18 @@ export function calculateSchedule1(profile: TaxpayerProfile, deps: Schedule1Deps
     items.push(lineItem('schedule1.line3', schedCNetProfit, 'Business income (Schedule C)', ['scheduleC.line31']));
   }
 
+  // Line 5: Rental real estate, royalties, partnerships, S corps, trusts (Schedule E line 41)
+  const rentalIncome = deps.scheduleE.lineItems.find(l => l.line === 'scheduleE.line41')?.value ?? 0;
+  if (rentalIncome !== 0) {
+    items.push(lineItem('schedule1.line5', rentalIncome, 'Rental real estate, royalties (Schedule E)', ['scheduleE.line41']));
+  }
+
+  // Line 6: Farm income or loss (Schedule F line 34)
+  const farmIncome = deps.scheduleF.lineItems.find(l => l.line === 'scheduleF.line34')?.value ?? 0;
+  if (farmIncome !== 0) {
+    items.push(lineItem('schedule1.line6', farmIncome, 'Farm income or loss (Schedule F)', ['scheduleF.line34']));
+  }
+
   // Line 8z: Other income
   const otherIncome = profile.income.otherIncome.reduce((sum, o) => sum + o.amount, 0);
   if (otherIncome !== 0) {
@@ -34,8 +48,8 @@ export function calculateSchedule1(profile: TaxpayerProfile, deps: Schedule1Deps
   }
 
   // Line 10: Combine lines 1-7 and 9 (total additional income)
-  const totalAdditionalIncome = schedCNetProfit + otherIncome;
-  items.push(lineItem('schedule1.line10', totalAdditionalIncome, 'Total additional income', ['schedule1.line3', 'schedule1.line9']));
+  const totalAdditionalIncome = schedCNetProfit + rentalIncome + farmIncome + otherIncome;
+  items.push(lineItem('schedule1.line10', totalAdditionalIncome, 'Total additional income', ['schedule1.line3', 'schedule1.line5', 'schedule1.line6', 'schedule1.line9']));
 
   // --- Part II: Adjustments to Income ---
 

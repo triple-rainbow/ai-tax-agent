@@ -356,9 +356,9 @@ describe('Education Credits', () => {
     });
     const result = calculateTaxReturn(profile);
     const form1040 = result.forms.find(f => f.formId === '1040')!;
-    // Refundable AOTC should be on line 28
-    const line28 = form1040.lineItems.find(l => l.line === '1040.line28');
-    expect(line28?.value).toBe(1000); // 40% of $2500
+    // Refundable AOTC should be on line 29
+    const line29 = form1040.lineItems.find(l => l.line === '1040.line29');
+    expect(line29?.value).toBe(1000); // 40% of $2500
   });
 });
 

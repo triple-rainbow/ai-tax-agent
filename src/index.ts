@@ -32,7 +32,7 @@ async function main() {
         content: `I'd like to file my 2025 tax return. My workspace is at ${resolvedPath}. Please start by scanning my documents.`,
       }],
     },
-    { ...threadConfig, streamMode: 'values' as const, recursionLimit: 100 },
+    { ...threadConfig, streamMode: 'values' as const, recursionLimit: 500 },
   );
 
   while (true) {
@@ -75,7 +75,7 @@ async function main() {
     // Resume the graph with user input
     streamResult = await graph.stream(
       new Command({ resume: userInput }),
-      { ...threadConfig, streamMode: 'values' as const, recursionLimit: 100 },
+      { ...threadConfig, streamMode: 'values' as const, recursionLimit: 500 },
     );
   }
 }

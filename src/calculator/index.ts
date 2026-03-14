@@ -7,6 +7,15 @@ import { calculateScheduleD } from './schedule-d.js';
 import { calculateSchedule1 } from './schedule-1.js';
 import { calculateScheduleSE } from './schedule-se.js';
 import { calculateSchedule1A } from './schedule-1a.js';
+import { calculateSchedule2 } from './schedule-2.js';
+import { calculateSchedule3 } from './schedule-3.js';
+import { calculateSchedule8812 } from './schedule-8812.js';
+import { calculateScheduleE } from './schedule-e.js';
+import { calculateScheduleF } from './schedule-f.js';
+import { calculateScheduleH } from './schedule-h.js';
+import { calculateScheduleR } from './schedule-r.js';
+import { calculateScheduleEI } from './schedule-ei.js';
+import { calculateScheduleJ } from './schedule-j.js';
 import { calculateForm1040 } from './form-1040.js';
 import { calculateForm6251 } from './form-6251.js';
 import { calculateEducationCredits } from './education-credits.js';
@@ -103,6 +112,8 @@ function logSchedule(label: string, form: FormResult): void {
   logFormResult(form);
 }
 
+const emptyForm = (formId: string): FormResult => ({ formId, lineItems: [] });
+
 /**
  * Main entry point: calculates a complete tax return from a TaxpayerProfile.
  * Pure function — no LLM calls.
@@ -119,9 +130,15 @@ export function calculateTaxReturn(profile: TaxpayerProfile): TaxResult {
   const scheduleD = calculateScheduleD(profile);
   logSchedule('Schedule D (Capital Gains)', scheduleD);
 
-  // Step 2: Schedule 1 depends on Schedule C
+  const scheduleE = calculateScheduleE(profile);
+  logSchedule('Schedule E (Rental Real Estate)', scheduleE);
+
+  const scheduleF = calculateScheduleF(profile);
+  logSchedule('Schedule F (Farm Income)', scheduleF);
+
+  // Step 2: Schedule 1 depends on Schedule C, E, F
   logDetail('Step 2: Computing Schedule 1 (Additional Income & Adjustments)...');
-  const schedule1 = calculateSchedule1(profile, { scheduleC });
+  const schedule1 = calculateSchedule1(profile, { scheduleC, scheduleE, scheduleF });
   logSchedule('Schedule 1', schedule1);
 
   // Step 3: Schedule SE depends on Schedule C net profit
@@ -130,22 +147,29 @@ export function calculateTaxReturn(profile: TaxpayerProfile): TaxResult {
   const scheduleSE = calculateScheduleSE(profile, netSEIncome);
   logSchedule('Schedule SE', scheduleSE);
 
-  // Step 4: IRA/pension
+  // Step 4: Schedule H (household employment taxes)
+  logDetail('Step 4: Computing Schedule H (Household Employment Taxes)...');
+  const scheduleH = calculateScheduleH(profile);
+  logSchedule('Schedule H', scheduleH);
+
+  // Step 5: IRA/pension
   const iraDistributions = computeIRADistributions(profile);
   const pensionAnnuities = computePensionAnnuities(profile);
   if (iraDistributions.gross > 0) {
-    logDetail(`Step 4: IRA distributions — gross: ${fmtUSD(iraDistributions.gross)}, taxable: ${fmtUSD(iraDistributions.taxable)}`);
+    logDetail(`Step 5: IRA distributions — gross: ${fmtUSD(iraDistributions.gross)}, taxable: ${fmtUSD(iraDistributions.taxable)}`);
   }
   if (pensionAnnuities.gross > 0) {
-    logDetail(`Step 4: Pension/annuities — gross: ${fmtUSD(pensionAnnuities.gross)}, taxable: ${fmtUSD(pensionAnnuities.taxable)}`);
+    logDetail(`Step 5: Pension/annuities — gross: ${fmtUSD(pensionAnnuities.gross)}, taxable: ${fmtUSD(pensionAnnuities.taxable)}`);
   }
 
-  // Step 5: First pass — get AGI
-  logDetail('Step 5: Form 1040 pass 1 (computing AGI)...');
-  const emptyScheduleA: FormResult = { formId: 'scheduleA', lineItems: [] };
-  const emptyForm6251: FormResult = { formId: 'form6251', lineItems: [] };
-  const emptyForm8863: FormResult = { formId: 'form8863', lineItems: [] };
-  const emptySchedule1A: FormResult = { formId: 'schedule1A', lineItems: [] };
+  // Step 6: First pass — get AGI (with empty schedule 2/3/8812)
+  logDetail('Step 6: Form 1040 pass 1 (computing AGI)...');
+  const emptyScheduleA = emptyForm('scheduleA');
+  const emptySchedule1A = emptyForm('schedule1A');
+  const emptySchedule2 = emptyForm('schedule2');
+  const emptySchedule3 = emptyForm('schedule3');
+  const emptySchedule8812 = emptyForm('schedule8812');
+  const emptyForm8863 = emptyForm('form8863');
 
   const form1040FirstPass = calculateForm1040(profile, {
     scheduleA: emptyScheduleA,
@@ -155,7 +179,9 @@ export function calculateTaxReturn(profile: TaxpayerProfile): TaxResult {
     schedule1,
     scheduleSE,
     schedule1A: emptySchedule1A,
-    form6251: emptyForm6251,
+    schedule2: emptySchedule2,
+    schedule3: emptySchedule3,
+    schedule8812: emptySchedule8812,
     form8863: emptyForm8863,
     socialSecurity: { totalBenefits: 0, taxableBenefits: 0 },
     iraDistributions,
@@ -170,51 +196,51 @@ export function calculateTaxReturn(profile: TaxpayerProfile): TaxResult {
   logSub(`AGI (line 11): ${fmtUSD(agi)}`);
   logSub(`Standard deduction (line 12): ${fmtUSD(stdDeduction)}`);
 
-  // Step 6: Social Security benefits
+  // Step 7: Social Security benefits
   const socialSecurity = calculateSocialSecurityBenefits(profile, agi);
   if (socialSecurity.totalBenefits > 0) {
-    logDetail(`Step 6: Social Security — total: ${fmtUSD(socialSecurity.totalBenefits)}, taxable: ${fmtUSD(socialSecurity.taxableBenefits)}`);
+    logDetail(`Step 7: Social Security — total: ${fmtUSD(socialSecurity.totalBenefits)}, taxable: ${fmtUSD(socialSecurity.taxableBenefits)}`);
   } else {
-    logDetail('Step 6: Social Security — none');
+    logDetail('Step 7: Social Security — none');
   }
 
-  // Step 7: Schedule A
-  logDetail(`Step 7: Computing Schedule A (Itemized Deductions) with AGI ${fmtUSD(agi)}...`);
+  // Step 8: Schedule A
+  logDetail(`Step 8: Computing Schedule A (Itemized Deductions) with AGI ${fmtUSD(agi)}...`);
   const scheduleA = calculateScheduleA(profile, agi);
   logSchedule('Schedule A', scheduleA);
 
-  // Step 8: Schedule 1-A
-  logDetail('Step 8: Computing Schedule 1-A (IRA Deduction, Student Loan Interest)...');
+  // Step 9: Schedule 1-A
+  logDetail('Step 9: Computing Schedule 1-A (IRA Deduction, Student Loan Interest)...');
   const schedule1A = calculateSchedule1A(profile, agi);
   logSchedule('Schedule 1-A', schedule1A);
 
-  // Step 9: QBI deduction
+  // Step 10: QBI deduction
   const deduction = profile.deductions.strategy === 'itemized'
     ? getLine(scheduleA, 'scheduleA.line17')
     : getLine(form1040FirstPass, '1040.line12');
   const taxableIncomeBeforeQBI = Math.max(0, agi - deduction);
   const qbiDeduction = calculateQBIDeduction(profile, taxableIncomeBeforeQBI);
-  logDetail(`Step 9: QBI deduction — taxable income before QBI: ${fmtUSD(taxableIncomeBeforeQBI)}, QBI deduction: ${fmtUSD(qbiDeduction)}`);
+  logDetail(`Step 10: QBI deduction — taxable income before QBI: ${fmtUSD(taxableIncomeBeforeQBI)}, QBI deduction: ${fmtUSD(qbiDeduction)}`);
 
-  // Step 10: Education credits
+  // Step 11: Education credits
   const form8863 = calculateEducationCredits(profile, agi);
   if (form8863.lineItems.length > 0) {
-    logDetail('Step 10: Education credits (Form 8863):');
+    logDetail('Step 11: Education credits (Form 8863):');
     logFormResult(form8863);
   } else {
-    logDetail('Step 10: Education credits — none');
+    logDetail('Step 11: Education credits — none');
   }
 
-  // Step 11: EITC
+  // Step 12: EITC
   const earnedIncome = profile.income.wages.reduce((sum, w) => sum + w.wages, 0) + Math.max(0, netSEIncome);
   const investmentIncome = profile.income.interest.reduce((sum, i) => sum + i.interestIncome, 0) +
     profile.income.dividends.reduce((sum, d) => sum + d.ordinaryDividends, 0) +
     Math.max(0, getLine(scheduleD, 'scheduleD.line21'));
   const eitcAmount = calculateEITC(profile, earnedIncome, agi, investmentIncome);
-  logDetail(`Step 11: EITC — earned income: ${fmtUSD(earnedIncome)}, investment income: ${fmtUSD(investmentIncome)}, EITC: ${fmtUSD(eitcAmount)}`);
+  logDetail(`Step 12: EITC — earned income: ${fmtUSD(earnedIncome)}, investment income: ${fmtUSD(investmentIncome)}, EITC: ${fmtUSD(eitcAmount)}`);
 
-  // Step 12: Second pass
-  logDetail('Step 12: Form 1040 pass 2 (with all credits, no AMT yet)...');
+  // Step 13: Second pass — compute tax (no AMT yet) to get tax liability for Schedule R and 8812
+  logDetail('Step 13: Form 1040 pass 2 (with all credits, no AMT yet)...');
   const form1040SecondPass = calculateForm1040(profile, {
     scheduleA,
     scheduleB,
@@ -223,7 +249,9 @@ export function calculateTaxReturn(profile: TaxpayerProfile): TaxResult {
     schedule1,
     scheduleSE,
     schedule1A,
-    form6251: emptyForm6251,
+    schedule2: emptySchedule2,
+    schedule3: emptySchedule3,
+    schedule8812: emptySchedule8812,
     form8863,
     socialSecurity,
     iraDistributions,
@@ -236,16 +264,75 @@ export function calculateTaxReturn(profile: TaxpayerProfile): TaxResult {
   logSub(`Taxable income (line 15): ${fmtUSD(taxableIncomePass2)}`);
   logSub(`Tax (line 16): ${fmtUSD(taxBeforeAMT)}`);
 
-  // Step 13: AMT
+  // Step 14: AMT (Form 6251)
   const regularTax = getLine(form1040SecondPass, '1040.line16');
   const taxableIncome = getLine(form1040SecondPass, '1040.line15');
   const saltDeducted = getLine(scheduleA, 'scheduleA.line5e');
-  logDetail(`Step 13: Computing AMT (Form 6251) — regular tax: ${fmtUSD(regularTax)}, SALT deducted: ${fmtUSD(saltDeducted)}...`);
+  logDetail(`Step 14: Computing AMT (Form 6251) — regular tax: ${fmtUSD(regularTax)}, SALT deducted: ${fmtUSD(saltDeducted)}...`);
   const form6251 = calculateForm6251(profile, taxableIncome, regularTax, saltDeducted);
   logSchedule('Form 6251 (AMT)', form6251);
 
-  // Step 14: Final Form 1040
-  logDetail('Step 14: Form 1040 final pass (with AMT)...');
+  // Step 15: Schedule 2 (Additional Taxes — AMT, SE tax, Medicare, NIIT, household)
+  const totalWages = profile.income.wages.reduce((sum, w) => sum + w.wages, 0);
+  const taxableInterest = getLine(scheduleB, 'scheduleB.line4');
+  const ordinaryDividends = getLine(scheduleB, 'scheduleB.line6');
+  const capitalGainLoss = getLine(scheduleD, 'scheduleD.line21');
+  logDetail('Step 15: Computing Schedule 2 (Additional Taxes)...');
+  const schedule2 = calculateSchedule2(profile, {
+    form6251,
+    scheduleSE,
+    scheduleH,
+    totalWages,
+    netSEIncome,
+    taxableInterest,
+    ordinaryDividends,
+    capitalGainLoss,
+    agi,
+    filingStatus: profile.filingStatus,
+  });
+  logSchedule('Schedule 2', schedule2);
+
+  // Step 16: Schedule R (Credit for Elderly/Disabled) — needs AGI and tax liability
+  const line18Estimate = taxBeforeAMT + getLine(schedule2, 'schedule2.line3');
+  logDetail('Step 16: Computing Schedule R (Credit for Elderly/Disabled)...');
+  const scheduleR = calculateScheduleR(profile, agi, line18Estimate);
+  logSchedule('Schedule R', scheduleR);
+
+  // Step 17: Schedule 3 (Additional Credits — education, elderly/disabled)
+  logDetail('Step 17: Computing Schedule 3 (Additional Credits)...');
+  const schedule3 = calculateSchedule3(profile, { form8863, scheduleR });
+  logSchedule('Schedule 3', schedule3);
+
+  // Step 18: Schedule 8812 (Child Tax Credit / ACTC)
+  const tempForm1040ForCTC: FormResult = {
+    formId: '1040',
+    lineItems: [
+      { line: '1040.line11', value: agi, label: 'AGI' },
+      { line: '1040.line18', value: line18Estimate, label: 'Tax + Schedule 2 Part I' },
+    ],
+  };
+  logDetail('Step 18: Computing Schedule 8812 (Child Tax Credit)...');
+  const schedule8812 = calculateSchedule8812(profile, {
+    form1040: tempForm1040ForCTC,
+    schedule1,
+    schedule2,
+    schedule3,
+  });
+  logSchedule('Schedule 8812', schedule8812);
+
+  // Step 19: Schedule EIC (qualifying child information)
+  logDetail('Step 19: Computing Schedule EIC...');
+  const scheduleEI = calculateScheduleEI(profile, eitcAmount);
+  logSchedule('Schedule EIC', scheduleEI);
+
+  // Step 20: Schedule J (Farm Income Averaging)
+  const netFarmIncome = getLine(scheduleF, 'scheduleF.line34');
+  logDetail('Step 20: Computing Schedule J (Farm Income Averaging)...');
+  const scheduleJ = calculateScheduleJ(profile, taxableIncome, netFarmIncome);
+  logSchedule('Schedule J', scheduleJ);
+
+  // Step 21: Final Form 1040
+  logDetail('Step 21: Form 1040 final pass (with all schedules)...');
   const form1040 = calculateForm1040(profile, {
     scheduleA,
     scheduleB,
@@ -254,7 +341,9 @@ export function calculateTaxReturn(profile: TaxpayerProfile): TaxResult {
     schedule1,
     scheduleSE,
     schedule1A,
-    form6251,
+    schedule2,
+    schedule3,
+    schedule8812,
     form8863,
     socialSecurity,
     iraDistributions,
@@ -269,6 +358,8 @@ export function calculateTaxReturn(profile: TaxpayerProfile): TaxResult {
   const forms = [
     form1040, schedule1, scheduleA, scheduleB, scheduleC, scheduleD,
     scheduleSE, schedule1A, form6251, form8863,
+    schedule2, schedule3, schedule8812,
+    scheduleE, scheduleF, scheduleH, scheduleR, scheduleEI, scheduleJ,
   ].filter(f => f.lineItems.length > 0);
 
   const totalTax = getLine(form1040, '1040.line24');
@@ -292,6 +383,15 @@ export { calculateScheduleD } from './schedule-d.js';
 export { calculateSchedule1 } from './schedule-1.js';
 export { calculateScheduleSE } from './schedule-se.js';
 export { calculateSchedule1A } from './schedule-1a.js';
+export { calculateSchedule2 } from './schedule-2.js';
+export { calculateSchedule3 } from './schedule-3.js';
+export { calculateSchedule8812 } from './schedule-8812.js';
+export { calculateScheduleE } from './schedule-e.js';
+export { calculateScheduleF } from './schedule-f.js';
+export { calculateScheduleH } from './schedule-h.js';
+export { calculateScheduleR } from './schedule-r.js';
+export { calculateScheduleEI } from './schedule-ei.js';
+export { calculateScheduleJ } from './schedule-j.js';
 export { calculateForm1040 } from './form-1040.js';
 export { calculateForm6251 } from './form-6251.js';
 export { calculateEducationCredits } from './education-credits.js';

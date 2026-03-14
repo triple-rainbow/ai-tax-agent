@@ -8,6 +8,9 @@ import {
   Distribution1099RDataSchema,
   SSA1099DataSchema,
   Tuition1098TDataSchema,
+  RentalPropertySchema,
+  FarmIncomeSchema,
+  HouseholdEmployeeSchema,
 } from './tax-documents.js';
 
 // --- Address ---
@@ -91,6 +94,8 @@ export const IncomeSchema = z.object({
   iraDistributions: z.array(Distribution1099RDataSchema).optional(),
   pensionAnnuities: z.array(Distribution1099RDataSchema).optional(),
   socialSecurity: z.array(SSA1099DataSchema).optional(),
+  rentalProperties: z.array(RentalPropertySchema).optional(),
+  farmIncome: z.array(FarmIncomeSchema).optional(),
   otherIncome: z.array(OtherIncomeSchema),
 });
 
@@ -155,6 +160,7 @@ export const TaxpayerProfileSchema = z.object({
   estimatedPayments: EstimatedPaymentsSchema.optional(),
   educationExpenses: z.array(EducationExpenseSchema).optional(),
   schedule1A: Schedule1ADataSchema.optional(),
+  householdEmployees: z.array(HouseholdEmployeeSchema).optional(),
 });
 
 export type TaxpayerProfile = z.infer<typeof TaxpayerProfileSchema>;
