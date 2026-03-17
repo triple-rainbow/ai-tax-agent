@@ -100,6 +100,21 @@ export const SSA1099DataSchema = z.object({
 
 export type SSA1099Data = z.infer<typeof SSA1099DataSchema>;
 
+// --- 1098 (Mortgage Interest Statement) ---
+
+export const Mortgage1098DataSchema = z.object({
+  lenderName: z.string(),
+  mortgageInterestReceived: z.number(),     // Box 1
+  outstandingPrincipal: z.number(),         // Box 2
+  originationDate: z.string(),             // To determine $750K vs $1M limit
+  mortgagePoints: z.number().optional(),   // Box 6
+  isRefinance: z.boolean().optional(),
+  propertyAddress: z.string().optional(),
+  loanProceedsUsedToBuyBuildImprove: z.boolean().optional(), // For line 8 checkbox
+});
+
+export type Mortgage1098Data = z.infer<typeof Mortgage1098DataSchema>;
+
 // --- 1098-T (Tuition Statement) ---
 
 export const Tuition1098TDataSchema = z.object({

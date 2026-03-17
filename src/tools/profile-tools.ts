@@ -19,6 +19,7 @@ import {
   CapitalGainsDataSchema,
   Distribution1099RDataSchema,
   SSA1099DataSchema,
+  Mortgage1098DataSchema,
 } from '../models/tax-documents.js';
 
 // ---------------------------------------------------------------------------
@@ -208,6 +209,38 @@ export const addSSA1099Tool = tool(
 );
 
 // ---------------------------------------------------------------------------
+// add1098 (Mortgage Interest Statement)
+// ---------------------------------------------------------------------------
+
+export const add1098Tool = tool(
+  async ({ data }, config: RunnableConfig) => {
+    const profile = getProfile();
+    const deductions = profile.deductions ?? { strategy: 'itemized' as const, itemized: {} };
+    const itemized = deductions.strategy === 'itemized' ? deductions.itemized : {};
+    const mortgages = [...(itemized.mortgages ?? []), data];
+    const updated = {
+      ...profile,
+      deductions: {
+        strategy: 'itemized' as const,
+        itemized: { ...itemized, mortgages },
+      },
+    };
+    return profileCommand(
+      updated,
+      `Added Form 1098 from ${data.lenderName}: $${data.mortgageInterestReceived.toLocaleString()} interest, $${data.outstandingPrincipal.toLocaleString()} outstanding principal (originated ${data.originationDate}).`,
+      config,
+    );
+  },
+  {
+    name: 'add1098',
+    description: 'Add a Form 1098 mortgage interest statement to the taxpayer profile. Include Box 1 (interest), Box 2 (outstanding principal), and the loan origination date.',
+    schema: z.object({
+      data: Mortgage1098DataSchema.describe('Form 1098 data with lender, interest, principal, origination date'),
+    }),
+  },
+);
+
+// ---------------------------------------------------------------------------
 // setFilingStatus
 // ---------------------------------------------------------------------------
 
@@ -368,6 +401,7 @@ export const profileTools = [
   add1099BTool,
   add1099RTool,
   addSSA1099Tool,
+  add1098Tool,
   setFilingStatusTool,
   setTaxpayerInfoTool,
   setDependentsTool,
