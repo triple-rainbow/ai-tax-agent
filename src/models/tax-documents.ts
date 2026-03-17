@@ -100,6 +100,21 @@ export const SSA1099DataSchema = z.object({
 
 export type SSA1099Data = z.infer<typeof SSA1099DataSchema>;
 
+// --- 1098 (Mortgage Interest Statement) ---
+
+export const Mortgage1098DataSchema = z.object({
+  lenderName: z.string(),
+  mortgageInterestReceived: z.number(),     // Box 1
+  outstandingPrincipal: z.number(),         // Box 2
+  originationDate: z.string(),             // To determine $750K vs $1M limit
+  mortgagePoints: z.number().optional(),   // Box 6
+  isRefinance: z.boolean().optional(),
+  propertyAddress: z.string().optional(),
+  loanProceedsUsedToBuyBuildImprove: z.boolean().optional(), // For line 8 checkbox
+});
+
+export type Mortgage1098Data = z.infer<typeof Mortgage1098DataSchema>;
+
 // --- 1098-T (Tuition Statement) ---
 
 export const Tuition1098TDataSchema = z.object({
@@ -134,3 +149,58 @@ export const PriorReturnDataSchema = z.object({
 });
 
 export type PriorReturnData = z.infer<typeof PriorReturnDataSchema>;
+
+// --- Rental Property (Schedule E) ---
+
+export const RentalPropertySchema = z.object({
+  address: z.string(),
+  propertyType: z.enum(['single-family', 'multi-family', 'vacation', 'commercial', 'land', 'royalties', 'self-rental', 'other']).optional(),
+  fairRentalDays: z.number().optional(),
+  personalUseDays: z.number().optional(),
+  rentsReceived: z.number(),
+  royaltiesReceived: z.number().optional(),
+  expenses: z.object({
+    advertising: z.number().optional(),
+    auto: z.number().optional(),
+    cleaning: z.number().optional(),
+    commissions: z.number().optional(),
+    insurance: z.number().optional(),
+    legal: z.number().optional(),
+    management: z.number().optional(),
+    mortgageInterest: z.number().optional(),
+    otherInterest: z.number().optional(),
+    repairs: z.number().optional(),
+    supplies: z.number().optional(),
+    taxes: z.number().optional(),
+    utilities: z.number().optional(),
+    depreciation: z.number().optional(),
+    other: z.number().optional(),
+  }).optional(),
+});
+
+export type RentalProperty = z.infer<typeof RentalPropertySchema>;
+
+// --- Farm Income (Schedule F) ---
+
+export const FarmIncomeSchema = z.object({
+  principalCropOrActivity: z.string().optional(),
+  accountingMethod: z.enum(['cash', 'accrual']).optional(),
+  grossIncome: z.number(),              // Schedule F line 9 (gross farm income)
+  totalExpenses: z.number().optional(), // Schedule F line 33 (total farm expenses)
+  netFarmProfit: z.number().optional(), // Schedule F line 34 (net profit/loss, if provided directly)
+});
+
+export type FarmIncome = z.infer<typeof FarmIncomeSchema>;
+
+// --- Household Employee (Schedule H) ---
+
+export const HouseholdEmployeeSchema = z.object({
+  totalCashWages: z.number(),                       // Total cash wages paid
+  socialSecurityWages: z.number().optional(),        // Wages subject to SS tax
+  medicareWages: z.number().optional(),              // Wages subject to Medicare tax
+  federalWithheld: z.number().optional(),            // Federal income tax withheld
+  futaWages: z.number().optional(),                  // Wages subject to FUTA
+  stateUnemploymentContributions: z.number().optional(),
+});
+
+export type HouseholdEmployee = z.infer<typeof HouseholdEmployeeSchema>;

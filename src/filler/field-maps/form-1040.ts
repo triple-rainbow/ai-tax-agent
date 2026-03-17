@@ -50,8 +50,7 @@ const FORM_1040_FIELD_MAP: Record<string, string> = {
   '1040.line25a': 'topmostSubform[0].Page2[0].f2_17[0]',   // W-2 withholding
   '1040.line25b': 'topmostSubform[0].Page2[0].f2_18[0]',   // 1099 withholding
   '1040.line25c': 'topmostSubform[0].Page2[0].f2_19[0]',   // Other withholding
-  '1040.line25':  'topmostSubform[0].Page2[0].f2_20[0]',   // Total withholding (line 25d)
-  '1040.line25d': 'topmostSubform[0].Page2[0].f2_20[0]',   // Total withholding (alias)
+  '1040.line25d': 'topmostSubform[0].Page2[0].f2_20[0]',   // Total withholding
   '1040.line26':  'topmostSubform[0].Page2[0].f2_21[0]',   // Estimated tax payments
   '1040.line27a': 'topmostSubform[0].Page2[0].f2_23[0]',   // EIC
   '1040.line28':  'topmostSubform[0].Page2[0].f2_24[0]',   // Additional child tax credit / ACTC

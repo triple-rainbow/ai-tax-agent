@@ -71,7 +71,7 @@ cd my-taxes-2025
 npx ai-tax-filing
 
 # Or specify the workspace path
-npx ai-tax-filing --workspace ./my-taxes-2025
+npx ai-tax-filing ./my-taxes-2025
 ```
 
 ### 4. Answer questions
@@ -202,9 +202,12 @@ Key parameters used by the calculator (from `tax-rules/2025.json`):
 ```bash
 npm test           # run tests
 npm run test:watch # run tests in watch mode
-npm run build      # compile TypeScript
-npm start          # run the tool via tsx
+npm run build      # compile TypeScript (src/ → dist/)
+npm start          # run directly from src/ via tsx (always up-to-date)
 ```
+
+**Important:** `npm start` runs from `src/` using `tsx` — changes take effect immediately.
+If you run via `node dist/index.js` instead, you must `npm run build` first to recompile, otherwise you'll be running stale code.
 
 ### Architecture
 

@@ -13,6 +13,7 @@ import { fillPDFTool } from '../tools/fill-pdf.js';
 import { showProgressTool } from '../tools/show-progress.js';
 import { showSituationChecklistTool } from '../tools/show-situation-checklist.js';
 import { readInstructionsTool } from '../tools/read-instructions.js';
+import { taxRulesTools } from '../tools/read-tax-rules.js';
 import { calculateLineTool } from '../tools/calculate-line.js';
 
 export function createTaxAgentGraph(model: BaseChatModel, workspacePath: string) {
@@ -28,6 +29,7 @@ export function createTaxAgentGraph(model: BaseChatModel, workspacePath: string)
     showProgressTool,
     showSituationChecklistTool,
     readInstructionsTool,
+    ...taxRulesTools,
     calculateLineTool,
   ];
 

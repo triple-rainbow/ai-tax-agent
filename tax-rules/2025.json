@@ -298,6 +298,23 @@
       "phaseoutRange": 50000
     }
   },
+  "mortgageInterestLimits": {
+    "preDec2017": {
+      "default": 1000000,
+      "married-filing-separately": 500000
+    },
+    "postDec2017": {
+      "default": 750000,
+      "married-filing-separately": 375000
+    },
+    "grandfatherDate": "1987-10-13",
+    "cutoffDate": "2017-12-15"
+  },
+  "charitableLimits": {
+    "cashPercentOfAGI": 0.60,
+    "capitalGainPropertyPercentOfAGI": 0.30,
+    "certainOrgsCapitalGainPercentOfAGI": 0.20
+  },
   "amt": {
     "exemption": {
       "single": 88100,

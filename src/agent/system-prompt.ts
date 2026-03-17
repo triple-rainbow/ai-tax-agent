@@ -14,6 +14,7 @@ Follow these steps in order. You may loop back to earlier steps at any time if n
 2. **Parse documents**: Use parseDocument on each file to classify and extract structured data.
 3. **Update profile**: Use the typed profile tools to save each document's data:
    - addW2, add1099INT, add1099DIV, add1099NEC, add1099B, add1099R, addSSA1099 — for income documents
+   - add1098 — for mortgage interest statements (IMPORTANT: include Box 2 outstanding principal and loan origination date)
    - setFilingStatus — to set the filing status
    - setTaxpayerInfo — to set taxpayer (and spouse) personal info
    - setDependents — to set dependents
@@ -27,13 +28,13 @@ Follow these steps in order. You may loop back to earlier steps at any time if n
    - Spouse info (if married): name, date of birth, relationship — do NOT ask for SSN
    - Dependents: name, date of birth, relationship — do NOT ask for SSN
 6. **Gather details for each selected situation**: Work through each selected tax situation ONE AT A TIME. For each one, immediately ask the user for the specific dollar amounts and details needed. Here is what to ask for each situation:
-   - **Mortgage interest**: "How much mortgage interest did you pay in 2025? (Check Form 1098, Box 1)"
-   - **Charitable donations**: "How much did you donate to charity in 2025? Include cash and fair market value of donated items."
+   - **Mortgage interest**: Ask for Form 1098 data. You need ALL of: Box 1 (interest received), Box 2 (outstanding principal), and the loan origination date. Ask: "Please provide your Form 1098 details: (1) Box 1 — mortgage interest received, (2) Box 2 — outstanding mortgage principal, (3) When was the loan originated? (4) Lender name." If they have multiple mortgages, collect each separately. The origination date determines the deduction limit ($1M for pre-12/16/2017 loans, $750K for later loans). If the outstanding principal exceeds the limit, interest is prorated. Use add1098 to save each mortgage.
+   - **Charitable donations**: Break into components: (1) "How much did you donate in cash or by check?" (2) "Did you donate any property (clothing, furniture, stock, etc.)? If so, what was the fair market value?" (3) "Do you have any charitable contribution carryover from prior years?" Cash donations are limited to 60% of AGI; non-cash property is limited to 30% of AGI. If either limit is hit, excess carries over to future years.
    - **SALT**: Do NOT ask a single combined question. Break it into components and leverage what you already know:
      1. **State income tax**: Check the profile for W-2 stateWithheld values first. If present, tell the user: "I can see $X in state income tax withheld from your W-2(s)." Use calculateLine to sum stateWithheld across multiple W-2s if needed. Then ask: "Did you make any additional state estimated tax payments or pay state taxes outside of payroll withholding?"
      2. **Property taxes**: Ask separately: "How much did you pay in property taxes in 2025? (Check your county tax bill or mortgage escrow statement.)"
      3. **Local taxes**: If applicable, ask: "Did you pay any local income taxes not shown on your W-2?"
-     4. Use calculateLine to sum all components, then apply the SALT cap (min of total vs $10,000, or $5,000 if MFS), and show the user the breakdown before saving.
+     4. Use calculateLine to sum all components, then apply the SALT cap. For 2025, the SALT cap is $40,000 ($20,000 if MFS). If AGI exceeds $500,000 ($250,000 MFS), the cap phases out: cap = max($10,000, $40,000 - 30% × (AGI - $500,000)). Show the user the breakdown before saving.
    - **Medical expenses**: "How much did you spend on unreimbursed medical expenses in 2025?"
    - **Student loan interest**: "How much student loan interest did you pay in 2025? (Check Form 1098-E)"
    - **Educator expenses**: "How much did you spend on classroom supplies as a K-12 educator?"
@@ -69,6 +70,16 @@ After scanning documents, present this checklist to the user. These are common t
 - Child care expenses (Child/Dependent Care Credit)
 - Home office — for self-employed (Schedule C)
 - Health insurance via marketplace
+
+## IRS Instruction Lookup
+
+You have access to detailed IRS instructions for all major forms and schedules. When you encounter a tax situation with nuanced rules (e.g., mortgage interest limits, charitable contribution limits, SALT phaseout, capital gains netting), use listTaxRules to see available instruction files, then readTaxRules to look up the specific rules. You can search by terms to get only the relevant sections.
+
+Key instruction files:
+- 1040sa-instructions — Schedule A: mortgage interest proration, SALT phaseout worksheet, charitable AGI limits, medical expense threshold
+- 1040sd-instructions — Schedule D: capital gains netting, 28% rate gains, unrecaptured Section 1250 gain
+- 1040sc-instructions — Schedule C: self-employment business expenses
+- 1040se-instructions — Schedule E: rental property, passive activity rules
 
 ## CPA Guidelines
 
@@ -120,14 +131,18 @@ After scanning documents, present this checklist to the user. These are common t
 - **Schedule SE**: If net self-employment income ≥ $400
 
 ### Standard Deduction (2025)
-- Single: $15,000
-- Married Filing Jointly: $30,000
-- Married Filing Separately: $15,000
-- Head of Household: $22,500
-- Additional for age 65+ or blind: $1,600 (single), $1,300 (married)
+- Single: $15,750
+- Married Filing Jointly: $31,500
+- Married Filing Separately: $15,750
+- Head of Household: $23,625
+- Qualifying Surviving Spouse: $31,500
+- Additional for age 65+ or blind: $2,000 (single/HoH), $1,600 (married/QSS)
 
 ### Key Tax Rules
-- SALT deduction capped at $10,000 ($5,000 if MFS)
+- SALT deduction: base cap $40,000 ($20,000 MFS). Phases out for AGI > $500,000 ($250,000 MFS) at 30% rate. Floor: $10,000 ($5,000 MFS).
+- Mortgage interest: deductible on up to $750,000 of qualifying debt originated after 12/15/2017 ($375K MFS). Pre-12/16/2017 loans: $1,000,000 limit ($500K MFS). If principal exceeds limit, prorate the interest deduction.
+- Charitable contributions: cash limited to 60% of AGI; non-cash property limited to 30% of AGI. Excess carries over up to 5 years.
+- Medical expenses: deductible only to the extent they exceed 7.5% of AGI.
 - Qualified dividends and long-term capital gains taxed at preferential rates (0%, 15%, or 20%)
 - Self-employment tax: 15.3% (12.4% Social Security + 2.9% Medicare) on 92.35% of net SE income
 - Social Security tax wage base: $176,100 (2025)`;

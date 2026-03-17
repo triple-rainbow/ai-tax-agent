@@ -8,6 +8,10 @@ import {
   Distribution1099RDataSchema,
   SSA1099DataSchema,
   Tuition1098TDataSchema,
+  Mortgage1098DataSchema,
+  RentalPropertySchema,
+  FarmIncomeSchema,
+  HouseholdEmployeeSchema,
 } from './tax-documents.js';
 
 // --- Address ---
@@ -64,7 +68,15 @@ export type FilingStatus = z.infer<typeof FilingStatusSchema>;
 export const ItemizedDeductionsSchema = z.object({
   medicalExpenses: z.number().optional(),
   stateAndLocalTaxes: z.number().optional(),
+  // Structured mortgage data from Form 1098(s) — used for proration logic
+  mortgages: z.array(Mortgage1098DataSchema).optional(),
+  // Legacy flat field — still accepted as fallback when no 1098 data is available
   mortgageInterest: z.number().optional(),
+  // Charitable contribution breakdown (Schedule A lines 11-13)
+  charitableCash: z.number().optional(),         // Line 11: cash/check
+  charitableNonCash: z.number().optional(),      // Line 12: other than cash/check
+  charitableCarryover: z.number().optional(),    // Line 13: carryover from prior year
+  // Legacy flat field — still accepted as fallback
   charitableContributions: z.number().optional(),
   otherDeductions: z.number().optional(),
 });
@@ -91,6 +103,8 @@ export const IncomeSchema = z.object({
   iraDistributions: z.array(Distribution1099RDataSchema).optional(),
   pensionAnnuities: z.array(Distribution1099RDataSchema).optional(),
   socialSecurity: z.array(SSA1099DataSchema).optional(),
+  rentalProperties: z.array(RentalPropertySchema).optional(),
+  farmIncome: z.array(FarmIncomeSchema).optional(),
   otherIncome: z.array(OtherIncomeSchema),
 });
 
@@ -155,6 +169,7 @@ export const TaxpayerProfileSchema = z.object({
   estimatedPayments: EstimatedPaymentsSchema.optional(),
   educationExpenses: z.array(EducationExpenseSchema).optional(),
   schedule1A: Schedule1ADataSchema.optional(),
+  householdEmployees: z.array(HouseholdEmployeeSchema).optional(),
 });
 
 export type TaxpayerProfile = z.infer<typeof TaxpayerProfileSchema>;

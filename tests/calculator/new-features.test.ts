@@ -356,9 +356,9 @@ describe('Education Credits', () => {
     });
     const result = calculateTaxReturn(profile);
     const form1040 = result.forms.find(f => f.formId === '1040')!;
-    // Refundable AOTC should be on line 28
-    const line28 = form1040.lineItems.find(l => l.line === '1040.line28');
-    expect(line28?.value).toBe(1000); // 40% of $2500
+    // Refundable AOTC should be on line 29
+    const line29 = form1040.lineItems.find(l => l.line === '1040.line29');
+    expect(line29?.value).toBe(1000); // 40% of $2500
   });
 });
 
@@ -578,8 +578,10 @@ describe('SALT cap $40,000 (2025)', () => {
     });
     const result = calculateTaxReturn(profile);
     const schedA = result.forms.find(f => f.formId === 'scheduleA')!;
-    const salt = schedA.lineItems.find(l => l.line === 'scheduleA.line5d');
-    expect(salt?.value).toBe(40000); // capped at 40000, not 10000
+    const saltTotal = schedA.lineItems.find(l => l.line === 'scheduleA.line5d');
+    expect(saltTotal?.value).toBe(60000); // uncapped total
+    const saltCapped = schedA.lineItems.find(l => l.line === 'scheduleA.line5e');
+    expect(saltCapped?.value).toBe(40000); // capped at 40000
   });
 
   it('caps SALT at $20,000 for MFS filer', () => {
@@ -603,8 +605,10 @@ describe('SALT cap $40,000 (2025)', () => {
     });
     const result = calculateTaxReturn(profile);
     const schedA = result.forms.find(f => f.formId === 'scheduleA')!;
-    const salt = schedA.lineItems.find(l => l.line === 'scheduleA.line5d');
-    expect(salt?.value).toBe(20000);
+    const saltTotal = schedA.lineItems.find(l => l.line === 'scheduleA.line5d');
+    expect(saltTotal?.value).toBe(30000); // uncapped total
+    const saltCapped = schedA.lineItems.find(l => l.line === 'scheduleA.line5e');
+    expect(saltCapped?.value).toBe(20000); // capped at 20000 for MFS
   });
 });
 
