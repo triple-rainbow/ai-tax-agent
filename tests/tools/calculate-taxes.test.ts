@@ -44,6 +44,20 @@ describe('calculateTaxes', () => {
     const filledLines = status.form1040.filter(l => l.status === 'filled');
     expect(filledLines.length).toBeGreaterThan(0);
   });
+
+  it('tracks wages as Form 1040 line 1a in filing status', () => {
+    const result = runCalculation(minimalProfile);
+    const status = buildFilingStatus(result);
+    const wagesLine = status.form1040.find(l => l.line === '1040.line1a');
+
+    expect(wagesLine).toEqual({
+      line: '1040.line1a',
+      label: 'Wages, salaries, tips',
+      status: 'filled',
+      value: 75000,
+    });
+    expect(status.form1040.find(l => l.line === '1040.line1')).toBeUndefined();
+  });
 });
 
 describe('normalizeProfile', () => {

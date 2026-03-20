@@ -6,7 +6,7 @@ describe('formatProgress', () => {
   it('shows completion percentage', () => {
     const status: FilingFormStatus = {
       form1040: [
-        { line: '1040.line1', label: 'Wages', status: 'filled', value: 50000 },
+        { line: '1040.line1a', label: 'Wages, salaries, tips', status: 'filled', value: 50000 },
         { line: '1040.line9', label: 'Total income', status: 'missing' },
       ],
       schedules: {}, completionPct: 50, validationErrors: [],

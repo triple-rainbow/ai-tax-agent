@@ -7,7 +7,7 @@ import type { TaxResult } from '../models/tax-result.js';
 import type { FilingFormStatus, LineStatus } from '../agent/state.js';
 
 const REQUIRED_1040_LINES = [
-  '1040.line1', '1040.line9', '1040.line11', '1040.line12',
+  '1040.line1a', '1040.line9', '1040.line11', '1040.line12',
   '1040.line15', '1040.line16', '1040.line24', '1040.line33', '1040.line37',
 ];
 
