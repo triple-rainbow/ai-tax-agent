@@ -2,6 +2,7 @@ import fs from 'fs/promises';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import type { TaxResult } from '../models/tax-result.js';
+import type { TaxpayerProfile } from '../models/taxpayer-profile.js';
 import { mapResultToFields } from './field-maps/form-1040.js';
 import { mapScheduleAToFields } from './field-maps/schedule-a.js';
 import { mapSchedule1ToFields } from './field-maps/schedule-1.js';
@@ -15,6 +16,17 @@ import { mapScheduleRToFields } from './field-maps/schedule-r.js';
 import { mapScheduleEIToFields } from './field-maps/schedule-ei.js';
 import { mapScheduleJToFields } from './field-maps/schedule-j.js';
 import { mapForm6251ToFields } from './field-maps/form-6251.js';
+import { mapForm8949ToFields } from './field-maps/form-8949.js';
+import { mapForm6781ToFields } from './field-maps/form-6781.js';
+import { mapForm8889ToFields } from './field-maps/form-8889.js';
+import { mapForm8959ToFields } from './field-maps/form-8959.js';
+import { mapForm8960ToFields } from './field-maps/form-8960.js';
+import { mapForm2210ToFields } from './field-maps/form-2210.js';
+import { mapForm2441ToFields } from './field-maps/form-2441.js';
+import { mapForm8863ToFields } from './field-maps/form-8863.js';
+import { mapForm4562ToFields } from './field-maps/form-4562.js';
+import { mapForm8829ToFields } from './field-maps/form-8829.js';
+import { mapForm7206ToFields } from './field-maps/form-7206.js';
 import { fillPdf } from './fill-pdf.js';
 import { writeSummary } from './summary-writer.js';
 
@@ -42,6 +54,17 @@ const FORM_TEMPLATES: Record<string, string> = {
   scheduleEI: 'f1040sei-2025.pdf',
   scheduleJ: 'f1040sj-2025.pdf',
   form6251: 'f6251-2025.pdf',
+  form8949: 'f8949-2025.pdf',
+  form6781: 'f6781-2025.pdf',
+  form8889: 'f8889-2025.pdf',
+  form8959: 'f8959-2025.pdf',
+  form8960: 'f8960-2025.pdf',
+  form2210: 'f2210-2025.pdf',
+  form2441: 'f2441-2025.pdf',
+  form8863: 'f8863-2025.pdf',
+  form4562: 'f4562-2025.pdf',
+  form8829: 'f8829-2025.pdf',
+  form7206: 'f7206-2025.pdf',
 };
 
 /** Map from formId to the field-mapping function */
@@ -62,6 +85,52 @@ const FIELD_MAPPERS: Record<
   scheduleEI: mapScheduleEIToFields,
   scheduleJ: mapScheduleJToFields,
   form6251: mapForm6251ToFields,
+  form8949: mapForm8949ToFields,
+  form6781: mapForm6781ToFields,
+  form8889: mapForm8889ToFields,
+  form8959: mapForm8959ToFields,
+  form8960: mapForm8960ToFields,
+  form2210: mapForm2210ToFields,
+  form2441: mapForm2441ToFields,
+  form8863: mapForm8863ToFields,
+  form4562: mapForm4562ToFields,
+  form8829: mapForm8829ToFields,
+  form7206: mapForm7206ToFields,
+};
+
+/**
+ * Maps each formId to the PDF field name for the "Name(s) shown on Form 1040" header.
+ * The 1040 itself handles names separately (first/last in distinct fields).
+ * SSN fields are intentionally omitted — users fill those in manually.
+ */
+const NAME_HEADER_FIELDS: Record<string, string> = {
+  schedule1:    'topmostSubform[0].Page1[0].f1_01[0]',
+  schedule2:    'form1[0].Page1[0].f1_01[0]',
+  schedule3:    'topmostSubform[0].Page1[0].f1_01[0]',
+  scheduleA:    'form1[0].Page1[0].f1_1[0]',
+  scheduleB:    'topmostSubform[0].Page1[0].f1_01[0]',
+  scheduleC:    'topmostSubform[0].Page1[0].f1_1[0]',
+  scheduleD:    'topmostSubform[0].Page1[0].f1_1[0]',
+  scheduleE:    'topmostSubform[0].Page1[0].f1_1[0]',
+  scheduleF:    'topmostSubform[0].Page1[0].f1_1[0]',
+  scheduleH:    'topmostSubform[0].Page1[0].f1_1[0]',
+  scheduleJ:    'topmostSubform[0].Page1[0].f1_1[0]',
+  scheduleR:    'topmostSubform[0].Page1[0].f1_1[0]',
+  scheduleEI:   'topmostSubform[0].Page1[0].f1_01[0]',
+  scheduleSE:   'topmostSubform[0].Page1[0].f1_1[0]',
+  schedule8812: 'topmostSubform[0].Page1[0].f1_1[0]',
+  form6251:     'topmostSubform[0].Page1[0].f1_1[0]',
+  form8949:     'topmostSubform[0].Page1[0].f1_01[0]',
+  form6781:     'topmostSubform[0].Page1[0].f1_01[0]',
+  form8889:     'topmostSubform[0].Page1[0].f1_1[0]',
+  form8959:     'topmostSubform[0].Page1[0].f1_1[0]',
+  form8960:     'topmostSubform[0].Page1[0].f1_1[0]',
+  form2210:     'topmostSubform[0].Page1[0].f1_1[0]',
+  form2441:     'topmostSubform[0].Page1[0].f1_1[0]',
+  form8863:     'topmostSubform[0].Page1[0].f1_1[0]',
+  form4562:     'topmostSubform[0].Page1[0].f1_1[0]',
+  form8829:     'topmostSubform[0].Page1[0].f1_01[0]',
+  form7206:     'topmostSubform[0].Page1[0].f1_1[0]',
 };
 
 /**
@@ -76,6 +145,7 @@ export async function fillAllForms(
   workspacePath: string,
   formsDir?: string,
   filingStatus?: string,
+  profile?: TaxpayerProfile,
 ): Promise<{ outputDir: string; files: string[] }> {
   const outputDir = path.join(workspacePath, 'output');
   await fs.mkdir(outputDir, { recursive: true });
@@ -110,12 +180,64 @@ export async function fillAllForms(
             .filter(li => li.value !== 0)
             .map(li => [li.line, String(li.value)]),
         );
-    // Skip forms with no meaningful data (all zeros or empty)
-    const hasNonZeroValue = Object.values(fieldValues).some(
-      v => v !== '' && v !== '0' && v !== '0.00',
-    );
-    if (!hasNonZeroValue) {
-      console.log(`  Skipping ${templateFile} (no non-zero values)`);
+    // For non-1040 forms, fill the "Name(s) shown on Form 1040" header field
+    if (formResult.formId !== '1040' && profile) {
+      const nameField = NAME_HEADER_FIELDS[formResult.formId];
+      if (nameField) {
+        const tp = profile.taxpayer;
+        const fullName = profile.spouse
+          ? `${tp.firstName} ${tp.lastName} & ${profile.spouse.firstName} ${profile.spouse.lastName}`
+          : `${tp.firstName} ${tp.lastName}`;
+        fieldValues[nameField] = fullName;
+      }
+    }
+
+    // For the 1040, inject personal info fields from the profile (skip SSN)
+    if (formResult.formId === '1040' && profile) {
+      const P1 = 'topmostSubform[0].Page1[0]';
+      const tp = profile.taxpayer;
+      const middleInitial = ''; // not tracked in profile
+      fieldValues[`${P1}.f1_07[0]`] = middleInitial
+        ? `${tp.firstName} ${middleInitial}`
+        : tp.firstName;
+      fieldValues[`${P1}.f1_08[0]`] = tp.lastName;
+      // SSN (f1_09) intentionally omitted — user fills in manually
+      if (tp.address) {
+        const addr = `${P1}.Address_ReadOrder[0]`;
+        fieldValues[`${addr}.f1_20[0]`] = tp.address.street;
+        fieldValues[`${addr}.f1_22[0]`] = tp.address.city;
+        fieldValues[`${addr}.f1_23[0]`] = tp.address.state;
+        fieldValues[`${addr}.f1_24[0]`] = tp.address.zip;
+      }
+      if (profile.spouse) {
+        const sp = profile.spouse;
+        fieldValues[`${P1}.f1_10[0]`] = sp.firstName;
+        fieldValues[`${P1}.f1_11[0]`] = sp.lastName;
+        // Spouse SSN (f1_12) intentionally omitted
+      }
+    }
+
+    // Forms that must be included even when the final result is $0, because
+    // the IRS requires them whenever the underlying activity occurred (e.g.
+    // HSA contributions, dependent care benefits, capital-asset sales).
+    const ALWAYS_INCLUDE_FORMS = new Set([
+      'form2441',   // Required if employer dependent care benefits received
+      'form8889',   // Required if any HSA contributions or distributions
+      'form8606',   // Required if non-deductible IRA contributions
+      'form6251',   // Should include if AMT calculation was performed
+      'scheduleD',  // Required if any capital asset sales occurred
+      'form8949',   // Required if any asset sales reported
+      'form8962',   // Required if marketplace health insurance subsidies
+    ]);
+
+    // Skip forms whose final (bottom-line) result is $0, unless the form is
+    // one that must always be filed when the activity occurred. We check the
+    // last line item since calculators build lines top-down, ending with the
+    // form's summary/total line.
+    const lastLine = formResult.lineItems.at(-1);
+    const finalValueIsZero = !lastLine || lastLine.value === 0;
+    if (finalValueIsZero && !ALWAYS_INCLUDE_FORMS.has(formResult.formId)) {
+      console.log(`  Skipping ${templateFile} (final result is $0)`);
       continue;
     }
 

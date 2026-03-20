@@ -1,6 +1,49 @@
 import { Annotation, MessagesAnnotation } from '@langchain/langgraph';
 import type { TaxpayerProfile } from '../models/taxpayer-profile.js';
 
+/** Merge two possibly-undefined arrays by concatenating unique entries (by reference). */
+function mergeArrays<T>(a: T[] | undefined, b: T[] | undefined): T[] | undefined {
+  if (!a) return b;
+  if (!b) return a;
+  // b may contain items already in a (when both sides started from the same
+  // base state). Deduplicate by keeping everything from a, then appending
+  // items from b that aren't already present.
+  const set = new Set(a);
+  return [...a, ...b.filter(item => !set.has(item))];
+}
+
+/**
+ * Deep-merge two partial TaxpayerProfile objects. Income arrays are
+ * concatenated (with dedup) so that parallel tool calls in the same
+ * LangGraph step accumulate entries instead of overwriting each other.
+ */
+export function mergeProfiles(
+  prev: Partial<TaxpayerProfile>,
+  next: Partial<TaxpayerProfile>,
+): Partial<TaxpayerProfile> {
+  const merged = { ...prev, ...next };
+  if (prev.income && next.income) {
+    const p = prev.income;
+    const n = next.income;
+    merged.income = {
+      ...p,
+      ...n,
+      wages: mergeArrays(p.wages, n.wages) ?? [],
+      interest: mergeArrays(p.interest, n.interest) ?? [],
+      dividends: mergeArrays(p.dividends, n.dividends) ?? [],
+      selfEmployment: mergeArrays(p.selfEmployment, n.selfEmployment) ?? [],
+      capitalGains: mergeArrays(p.capitalGains, n.capitalGains) ?? [],
+      otherIncome: mergeArrays(p.otherIncome, n.otherIncome) ?? [],
+      iraDistributions: mergeArrays(p.iraDistributions, n.iraDistributions),
+      pensionAnnuities: mergeArrays(p.pensionAnnuities, n.pensionAnnuities),
+      socialSecurity: mergeArrays(p.socialSecurity, n.socialSecurity),
+      rentalProperties: mergeArrays(p.rentalProperties, n.rentalProperties),
+      farmIncome: mergeArrays(p.farmIncome, n.farmIncome),
+    };
+  }
+  return merged;
+}
+
 export interface LineStatus {
   line: string;
   label: string;
@@ -54,7 +97,7 @@ export const AgentState = Annotation.Root({
   ...MessagesAnnotation.spec,
   taxpayerProfile: Annotation<Partial<TaxpayerProfile>>({
     default: () => ({}),
-    reducer: (prev, next) => ({ ...prev, ...next }),
+    reducer: mergeProfiles,
   }),
   filingStatus: Annotation<FilingFormStatus>({
     default: createInitialFilingStatus,

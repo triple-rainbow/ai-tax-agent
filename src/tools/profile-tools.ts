@@ -20,6 +20,13 @@ import {
   Distribution1099RDataSchema,
   SSA1099DataSchema,
   Mortgage1098DataSchema,
+  HSADataSchema,
+  Section1256DataSchema,
+  ChildCareDataSchema,
+  DepreciationDataSchema,
+  HomeOfficeDataSchema,
+  SEHealthInsuranceDataSchema,
+  Form8606DataSchema,
 } from '../models/tax-documents.js';
 
 // ---------------------------------------------------------------------------
@@ -297,7 +304,7 @@ export const setDependentsTool = tool(
     name: 'setDependents',
     description: 'Set the list of dependents for the tax return. Replaces any previously set dependents.',
     schema: z.object({
-      dependents: z.array(DependentSchema).describe('Array of dependents with firstName, lastName, dateOfBirth, relationship'),
+      dependents: z.array(DependentSchema).describe('Array of dependents with firstName, lastName, dateOfBirth, relationship, and hasRequiredSSN (boolean, required for children under 17 to qualify for Child Tax Credit)'),
     }),
   },
 );
@@ -370,6 +377,168 @@ export const setEstimatedPaymentsTool = tool(
 );
 
 // ---------------------------------------------------------------------------
+// addHSA (Health Savings Account)
+// ---------------------------------------------------------------------------
+
+export const addHSATool = tool(
+  async ({ data }, config: RunnableConfig) => {
+    const profile = getProfile();
+    const updated = { ...profile, hsa: data };
+    const parts = [`${data.coverageType} coverage`, `$${data.contributions.toLocaleString()} your contributions`];
+    if (data.employerContributions) parts.push(`$${data.employerContributions.toLocaleString()} employer contributions`);
+    if (data.distributions) parts.push(`$${data.distributions.toLocaleString()} distributions`);
+    return profileCommand(updated, `HSA data set: ${parts.join(', ')}.`, config);
+  },
+  {
+    name: 'addHSA',
+    description: 'Add Health Savings Account (HSA) data to the taxpayer profile. Include coverage type, contributions, employer contributions, distributions, and qualified expenses.',
+    schema: z.object({
+      data: HSADataSchema.describe('HSA data: coverageType (self-only/family), contributions, employerContributions, distributions, qualifiedExpenses, isOver55'),
+    }),
+  },
+);
+
+// ---------------------------------------------------------------------------
+// addSection1256 (Section 1256 Contracts — Form 6781)
+// ---------------------------------------------------------------------------
+
+export const addSection1256Tool = tool(
+  async ({ data }, config: RunnableConfig) => {
+    const profile = getProfile();
+    const updated = { ...profile, section1256: data };
+    const totalGainLoss = data.contracts.reduce((sum, c) => sum + c.gainOrLoss, 0);
+    return profileCommand(updated, `Section 1256 contracts added: ${data.contracts.length} contract(s), net gain/loss $${totalGainLoss.toLocaleString()}.`, config);
+  },
+  {
+    name: 'addSection1256',
+    description: 'Add Section 1256 contracts (regulated futures, foreign currency contracts, non-equity options) to the taxpayer profile for Form 6781. Gains are split 60% long-term / 40% short-term.',
+    schema: z.object({
+      data: Section1256DataSchema.describe('Section 1256 data: contracts array (description, gainOrLoss), optional form1099BAdjustment and netSectionLossElection'),
+    }),
+  },
+);
+
+// ---------------------------------------------------------------------------
+// addChildCare (Form 2441)
+// ---------------------------------------------------------------------------
+
+export const addChildCareTool = tool(
+  async ({ data }, config: RunnableConfig) => {
+    const profile = getProfile();
+    const updated = { ...profile, childCare: data };
+    const totalExpenses = data.qualifyingPersons.reduce((sum, qp) => sum + qp.qualifiedExpenses, 0);
+    const names = data.qualifyingPersons.map(qp => qp.name).join(', ');
+    return profileCommand(updated, `Child/dependent care data set: ${data.qualifyingPersons.length} qualifying person(s) (${names}), $${totalExpenses.toLocaleString()} qualified expenses, ${data.providers.length} provider(s).`, config);
+  },
+  {
+    name: 'addChildCare',
+    description: 'Add child and dependent care expense data (Form 2441) to the taxpayer profile. Include care providers (name, address, EIN, amount paid) and qualifying persons (name, qualified expenses). Also include any employer-provided dependent care benefits (W-2 box 10).',
+    schema: z.object({
+      data: ChildCareDataSchema.describe('Child care data: providers array, qualifyingPersons array, optional dependentCareBenefits'),
+    }),
+  },
+);
+
+// ---------------------------------------------------------------------------
+// addDepreciation (Form 4562)
+// ---------------------------------------------------------------------------
+
+export const addDepreciationTool = tool(
+  async ({ data }, config: RunnableConfig) => {
+    const profile = getProfile();
+    const updated = { ...profile, depreciation: data };
+    const assetCount = data.assets?.length ?? 0;
+    const amortCount = data.amortization?.length ?? 0;
+    const sec179 = data.totalSection179Elected ?? 0;
+    const parts = [`${assetCount} asset(s)`];
+    if (sec179 > 0) parts.push(`$${sec179.toLocaleString()} Section 179`);
+    if (data.specialAllowance) parts.push(`$${data.specialAllowance.toLocaleString()} bonus depreciation`);
+    if (amortCount > 0) parts.push(`${amortCount} amortization item(s)`);
+    return profileCommand(updated, `Depreciation data set (Form 4562): ${parts.join(', ')}.`, config);
+  },
+  {
+    name: 'addDepreciation',
+    description: 'Add depreciation and amortization data (Form 4562) to the taxpayer profile. Include depreciable assets with cost, recovery period, method, and current year depreciation. Also include Section 179 elections, bonus depreciation, and amortization items.',
+    schema: z.object({
+      data: DepreciationDataSchema.describe('Depreciation data: assets array, amortization array, totalSection179Elected, specialAllowance, attachedTo'),
+    }),
+  },
+);
+
+// ---------------------------------------------------------------------------
+// addHomeOffice (Form 8829)
+// ---------------------------------------------------------------------------
+
+export const addHomeOfficeTool = tool(
+  async ({ data }, config: RunnableConfig) => {
+    const profile = getProfile();
+    const updated = { ...profile, homeOffice: data };
+    const pct = Math.round(data.homeOfficeSqFt / data.totalHomeSqFt * 10000) / 100;
+    return profileCommand(updated, `Home office data set (Form 8829): ${data.homeOfficeSqFt} sq ft of ${data.totalHomeSqFt} sq ft (${pct}% business use).`, config);
+  },
+  {
+    name: 'addHomeOffice',
+    description: 'Add home office expense data (Form 8829) to the taxpayer profile. Include square footage (office and total home), direct and indirect expenses (mortgage interest, taxes, insurance, utilities, rent, repairs), home cost/basis for depreciation, and any prior year carryovers.',
+    schema: z.object({
+      data: HomeOfficeDataSchema.describe('Home office data: homeOfficeSqFt, totalHomeSqFt, directExpenses, indirectExpenses, homeCostOrBasis, landValue, dateFirstUsedForBusiness'),
+    }),
+  },
+);
+
+// ---------------------------------------------------------------------------
+// addSEHealthInsurance (Form 7206)
+// ---------------------------------------------------------------------------
+
+export const addSEHealthInsuranceTool = tool(
+  async ({ data }, config: RunnableConfig) => {
+    const profile = getProfile();
+    const updated = { ...profile, seHealthInsurance: data };
+    const total = data.premiumsPaid + (data.longTermCarePremiums ?? 0);
+    return profileCommand(updated, `Self-employed health insurance data set (Form 7206): $${total.toLocaleString()} in premiums.`, config);
+  },
+  {
+    name: 'addSEHealthInsurance',
+    description: 'Add self-employed health insurance premium data (Form 7206) to the taxpayer profile. The deduction is limited to net self-employment income and flows to Schedule 1, line 17.',
+    schema: z.object({
+      data: SEHealthInsuranceDataSchema.describe('SE health insurance: premiumsPaid, optional longTermCarePremiums, monthsEligible, monthsWithEmployerPlan, sCorpWages'),
+    }),
+  },
+);
+
+// ---------------------------------------------------------------------------
+// addForm8606Data (Nondeductible IRAs / Roth conversions / Roth distributions)
+// ---------------------------------------------------------------------------
+
+export const addForm8606DataTool = tool(
+  async ({ data }, config: RunnableConfig) => {
+    const profile = getProfile();
+    const updated = { ...profile, form8606: data };
+    const parts: string[] = [];
+    if (data.nondeductibleTraditionalContributions) {
+      parts.push(`$${data.nondeductibleTraditionalContributions.toLocaleString()} nondeductible traditional IRA contributions`);
+    }
+    if (data.traditionalToRothConversions) {
+      parts.push(`$${data.traditionalToRothConversions.toLocaleString()} Roth conversions`);
+    }
+    if (data.rothIRADistributions) {
+      parts.push(`$${data.rothIRADistributions.toLocaleString()} Roth IRA distributions`);
+    }
+    return profileCommand(
+      updated,
+      `Form 8606 data set: ${parts.join(', ') || 'IRA basis/distribution details saved'}.`,
+      config,
+    );
+  },
+  {
+    name: 'addForm8606Data',
+    description: 'Add Form 8606 data for nondeductible traditional IRA contributions, basis, traditional-to-Roth conversions, and Roth IRA distributions.',
+    schema: z.object({
+      data: Form8606DataSchema.describe('Form 8606 data: nondeductible traditional IRA contributions, prior basis, year-end IRA value, conversions, Roth distribution basis, and related amounts'),
+    }),
+  },
+);
+
+// ---------------------------------------------------------------------------
 // addMiscData — catch-all for less common document types
 // ---------------------------------------------------------------------------
 
@@ -408,5 +577,12 @@ export const profileTools = [
   setStandardDeductionTool,
   setItemizedDeductionsTool,
   setEstimatedPaymentsTool,
+  addHSATool,
+  addSection1256Tool,
+  addChildCareTool,
+  addDepreciationTool,
+  addHomeOfficeTool,
+  addSEHealthInsuranceTool,
+  addForm8606DataTool,
   addMiscDataTool,
 ];

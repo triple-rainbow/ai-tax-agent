@@ -8,7 +8,7 @@ import { type TaxSituation, DEFAULT_TAX_SITUATIONS } from '../agent/state.js';
 const SITUATION_EXPLANATIONS: Record<string, string> = {
   mortgage: 'Deduct interest paid on a mortgage for your primary or secondary home (Form 1098). May allow itemizing instead of standard deduction.',
   donations: 'Deduct cash or property donated to qualified charities. Need receipts for $250+ gifts and Form 8283 for non-cash donations over $500.',
-  salt: 'Deduct up to $10,000 of state income tax, property tax, and local taxes paid. Includes state estimated payments and prior-year refunds applied.',
+  salt: 'Deduct up to $40,000 ($20,000 if MFS) of state income tax, property tax, and local taxes paid. Includes state estimated payments and prior-year refunds applied. Phases out for AGI over $500,000.',
   medical: 'Deduct unreimbursed medical/dental expenses exceeding 7.5% of AGI. Includes insurance premiums, prescriptions, and certain travel costs.',
   student_loan: 'Deduct up to $2,500 in student loan interest (Form 1098-E). Phases out at higher incomes. Taken as an above-the-line adjustment.',
   educator: 'K-12 teachers can deduct up to $300 of unreimbursed classroom supplies. Both spouses can claim if both are educators ($600 total).',

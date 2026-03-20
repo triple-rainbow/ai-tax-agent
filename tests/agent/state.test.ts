@@ -4,7 +4,9 @@ import {
   DEFAULT_TAX_SITUATIONS,
   createInitialFilingStatus,
   isComplete,
+  mergeProfiles,
 } from '../../src/agent/state.js';
+import type { TaxpayerProfile, Income } from '../../src/models/taxpayer-profile.js';
 
 describe('TaxSituation', () => {
   it('DEFAULT_TAX_SITUATIONS has all situations unselected', () => {
@@ -59,5 +61,113 @@ describe('isComplete', () => {
   it('returns true when all criteria are met', () => {
     const status: FilingFormStatus = { form1040: [], schedules: {}, completionPct: 100, validationErrors: [] };
     expect(isComplete(status, true)).toBe(true);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// mergeProfiles — deep-merge reducer for taxpayerProfile
+// ---------------------------------------------------------------------------
+
+function emptyIncome(): Income {
+  return { wages: [], interest: [], dividends: [], selfEmployment: [], capitalGains: [], otherIncome: [] };
+}
+
+const w2a = {
+  employer: { name: 'Employer A', ein: '11-1111111', address: '1 Main St' },
+  employee: { name: 'Alice', address: '2 Elm St' },
+  wages: 100_000, federalWithheld: 20_000,
+  socialSecurityWages: 100_000, socialSecurityTax: 6200,
+  medicareWages: 100_000, medicareTax: 1450,
+  stateWages: 100_000, stateWithheld: 5000,
+} as Income['wages'][number];
+
+const w2b = {
+  employer: { name: 'Employer B', ein: '22-2222222', address: '3 Oak Ave' },
+  employee: { name: 'Alice', address: '2 Elm St' },
+  wages: 50_000, federalWithheld: 10_000,
+  socialSecurityWages: 50_000, socialSecurityTax: 3100,
+  medicareWages: 50_000, medicareTax: 725,
+  stateWages: 50_000, stateWithheld: 2500,
+} as Income['wages'][number];
+
+describe('mergeProfiles', () => {
+  it('shallow-merges top-level keys when there is no income conflict', () => {
+    const prev: Partial<TaxpayerProfile> = { filingStatus: 'single' };
+    const next: Partial<TaxpayerProfile> = { taxYear: 2025 };
+    const result = mergeProfiles(prev, next);
+    expect(result.filingStatus).toBe('single');
+    expect(result.taxYear).toBe(2025);
+  });
+
+  it('keeps prev income when next has no income', () => {
+    const prev: Partial<TaxpayerProfile> = { income: { ...emptyIncome(), wages: [w2a] } };
+    const next: Partial<TaxpayerProfile> = { filingStatus: 'single' };
+    const result = mergeProfiles(prev, next);
+    expect(result.income!.wages).toEqual([w2a]);
+  });
+
+  it('keeps next income when prev has no income', () => {
+    const prev: Partial<TaxpayerProfile> = { filingStatus: 'single' };
+    const next: Partial<TaxpayerProfile> = { income: { ...emptyIncome(), wages: [w2b] } };
+    const result = mergeProfiles(prev, next);
+    expect(result.income!.wages).toEqual([w2b]);
+  });
+
+  it('concatenates wages from parallel addW2 calls', () => {
+    // Simulates two parallel tool calls that each read the same base state
+    // (empty wages) and each append one W-2.
+    const prev: Partial<TaxpayerProfile> = { income: { ...emptyIncome(), wages: [w2a] } };
+    const next: Partial<TaxpayerProfile> = { income: { ...emptyIncome(), wages: [w2b] } };
+    const result = mergeProfiles(prev, next);
+    expect(result.income!.wages).toHaveLength(2);
+    expect(result.income!.wages).toContain(w2a);
+    expect(result.income!.wages).toContain(w2b);
+  });
+
+  it('deduplicates when both sides share the same base entries', () => {
+    // Both tool calls started from a state that already had w2a, and one
+    // appended w2b while the other didn't change wages.
+    const prev: Partial<TaxpayerProfile> = { income: { ...emptyIncome(), wages: [w2a, w2b] } };
+    const next: Partial<TaxpayerProfile> = { income: { ...emptyIncome(), wages: [w2a] } };
+    const result = mergeProfiles(prev, next);
+    expect(result.income!.wages).toHaveLength(2);
+    expect(result.income!.wages).toEqual([w2a, w2b]);
+  });
+
+  it('concatenates interest arrays from parallel 1099-INT calls', () => {
+    const int1 = { payerName: 'Bank A', interestIncome: 100 } as Income['interest'][number];
+    const int2 = { payerName: 'Bank B', interestIncome: 200 } as Income['interest'][number];
+    const prev: Partial<TaxpayerProfile> = { income: { ...emptyIncome(), interest: [int1] } };
+    const next: Partial<TaxpayerProfile> = { income: { ...emptyIncome(), interest: [int2] } };
+    const result = mergeProfiles(prev, next);
+    expect(result.income!.interest).toHaveLength(2);
+    expect(result.income!.interest).toContain(int1);
+    expect(result.income!.interest).toContain(int2);
+  });
+
+  it('concatenates optional income arrays (iraDistributions)', () => {
+    const dist1 = { payerName: 'IRA Co', grossDistribution: 5000, taxableAmount: 5000, isIRA: true } as NonNullable<Income['iraDistributions']>[number];
+    const dist2 = { payerName: 'IRA Inc', grossDistribution: 3000, taxableAmount: 3000, isIRA: true } as NonNullable<Income['iraDistributions']>[number];
+    const prev: Partial<TaxpayerProfile> = { income: { ...emptyIncome(), iraDistributions: [dist1] } };
+    const next: Partial<TaxpayerProfile> = { income: { ...emptyIncome(), iraDistributions: [dist2] } };
+    const result = mergeProfiles(prev, next);
+    expect(result.income!.iraDistributions).toHaveLength(2);
+    expect(result.income!.iraDistributions).toContain(dist1);
+    expect(result.income!.iraDistributions).toContain(dist2);
+  });
+
+  it('preserves non-income fields through merge', () => {
+    const prev: Partial<TaxpayerProfile> = {
+      filingStatus: 'single',
+      income: { ...emptyIncome(), wages: [w2a] },
+    };
+    const next: Partial<TaxpayerProfile> = {
+      taxYear: 2025,
+      income: { ...emptyIncome(), wages: [w2b] },
+    };
+    const result = mergeProfiles(prev, next);
+    expect(result.filingStatus).toBe('single');
+    expect(result.taxYear).toBe(2025);
+    expect(result.income!.wages).toHaveLength(2);
   });
 });

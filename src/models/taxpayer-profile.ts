@@ -12,6 +12,13 @@ import {
   RentalPropertySchema,
   FarmIncomeSchema,
   HouseholdEmployeeSchema,
+  HSADataSchema,
+  Section1256DataSchema,
+  ChildCareDataSchema,
+  DepreciationDataSchema,
+  HomeOfficeDataSchema,
+  SEHealthInsuranceDataSchema,
+  Form8606DataSchema,
 } from './tax-documents.js';
 
 // --- Address ---
@@ -47,6 +54,7 @@ export const DependentSchema = z.object({
   ssn: z.string().optional(),
   dateOfBirth: z.string(),
   relationship: z.string(),
+  hasRequiredSSN: z.boolean().optional(),
 });
 
 export type Dependent = z.infer<typeof DependentSchema>;
@@ -67,6 +75,11 @@ export type FilingStatus = z.infer<typeof FilingStatusSchema>;
 
 export const ItemizedDeductionsSchema = z.object({
   medicalExpenses: z.number().optional(),
+  // SALT breakdown for Schedule A lines 5a-5c
+  stateIncomeTax: z.number().optional(),        // Line 5a: state/local income taxes
+  realEstateTaxes: z.number().optional(),       // Line 5b: state/local real estate taxes
+  personalPropertyTax: z.number().optional(),   // Line 5c: state/local personal property taxes
+  // Aggregate fallback — used when breakdown is not available (defaults to line 5a)
   stateAndLocalTaxes: z.number().optional(),
   // Structured mortgage data from Form 1098(s) — used for proration logic
   mortgages: z.array(Mortgage1098DataSchema).optional(),
@@ -170,6 +183,13 @@ export const TaxpayerProfileSchema = z.object({
   educationExpenses: z.array(EducationExpenseSchema).optional(),
   schedule1A: Schedule1ADataSchema.optional(),
   householdEmployees: z.array(HouseholdEmployeeSchema).optional(),
+  hsa: HSADataSchema.optional(),
+  section1256: Section1256DataSchema.optional(),
+  childCare: ChildCareDataSchema.optional(),
+  depreciation: DepreciationDataSchema.optional(),
+  homeOffice: HomeOfficeDataSchema.optional(),
+  seHealthInsurance: SEHealthInsuranceDataSchema.optional(),
+  form8606: Form8606DataSchema.optional(),
 });
 
 export type TaxpayerProfile = z.infer<typeof TaxpayerProfileSchema>;

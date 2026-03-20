@@ -1,0 +1,100 @@
+{
+  "inputs": {
+    "input": "{\"data\":{\"other\":\"ESPP Gain 34179.68,RSU 1033153.74,VPDI 6340.09,466.20\",\"medicareWages\":1291983.3,\"employer\":{\"address\":\"3150 S Delaware St San Mateo, CA 94403\",\"ein\":\"20-0991664\",\"name\":\"Roblox Corporation\"},\"wages\":1302662.98,\"stateWages\":1302662.98,\"medicareTax\":28561.61,\"box12\":[{\"amount\":23500,\"code\":\"D\"},{\"amount\":19605.84,\"code\":\"DD\"},{\"amount\":5000,\"code\":\"C\"}],\"federalWithheld\":306455.03,\"socialSecurityWages\":176100,\"employee\":{\"address\":\"194 Athena Court Mountain view, CA 94043\",\"name\":\"Jiaxin Zhang\"},\"retirementPlan\":true,\"stateWithheld\":125478.13,\"socialSecurityTax\":10918.2}}"
+  },
+  "outputs": {
+    "output": {
+      "goto": [],
+      "lg_name": "Command",
+      "update": {
+        "messages": [
+          {
+            "content": "Added W-2 from Roblox Corporation: $1,302,662.98 wages, $306,455.03 withheld.",
+            "role": "tool",
+            "tool_call_id": "0ed45ad3-dd80-4269-8282-93449ae49d7a"
+          }
+        ],
+        "taxpayerProfile": {
+          "income": {
+            "capitalGains": [],
+            "dividends": [],
+            "interest": [],
+            "otherIncome": [],
+            "selfEmployment": [],
+            "wages": [
+              {
+                "box12": [
+                  {
+                    "amount": 23500,
+                    "code": "D"
+                  },
+                  {
+                    "amount": 19605.84,
+                    "code": "DD"
+                  },
+                  {
+                    "amount": 5000,
+                    "code": "C"
+                  }
+                ],
+                "employee": {
+                  "address": "194 Athena Court Mountain view, CA 94043",
+                  "name": "Jiaxin Zhang"
+                },
+                "employer": {
+                  "address": "3150 S Delaware St San Mateo, CA 94403",
+                  "ein": "20-0991664",
+                  "name": "Roblox Corporation"
+                },
+                "federalWithheld": 306455.03,
+                "medicareTax": 28561.61,
+                "medicareWages": 1291983.3,
+                "other": "ESPP Gain 34179.68,RSU 1033153.74,VPDI 6340.09,466.20",
+                "retirementPlan": true,
+                "socialSecurityTax": 10918.2,
+                "socialSecurityWages": 176100,
+                "stateWages": 1302662.98,
+                "stateWithheld": 125478.13,
+                "wages": 1302662.98
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "metadata": {
+    "LANGSMITH_TRACING": "true",
+    "__pregel_task_id": "e2760be3-54ec-5abc-87ee-97d1824271c7",
+    "checkpoint_ns": "tools:e2760be3-54ec-5abc-87ee-97d1824271c7",
+    "langgraph_checkpoint_ns": "tools:e2760be3-54ec-5abc-87ee-97d1824271c7",
+    "langgraph_node": "tools",
+    "langgraph_path": [
+      "__pregel_pull",
+      "tools"
+    ],
+    "langgraph_step": 4,
+    "langgraph_triggers": [
+      "branch:to:tools"
+    ],
+    "ls_run_depth": 2,
+    "thread_id": "tax-1774025478807",
+    "versions": {
+      "@langchain/core": "1.1.31"
+    }
+  },
+  "langsmith": {
+    "organization": {
+      "name": "Personal",
+      "id": "5c555182-7a50-4538-8d69-a6fd912c47eb"
+    },
+    "workspace": {
+      "name": "Workspace 1",
+      "id": "dd1383ea-4be8-4566-8b4d-13559cd5dde1"
+    },
+    "tracing_project": {
+      "id": "887ca0ed-6b3a-4b0e-8911-9cb299ada22e",
+      "name": "AI-Tax-Agent"
+    }
+  }
+}

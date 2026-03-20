@@ -40,11 +40,15 @@ export function calculateSchedule8812(
   // Line 3: Add lines 1 and 2d
   items.push(lineItem('schedule8812.line3', agi, 'Modified AGI'));
 
-  // Line 4: Number of qualifying children under age 17
+  // Line 4: Number of qualifying children under age 17 with a required SSN
   const qualifyingChildren = profile.dependents.filter(d => {
     if (!d.dateOfBirth) return false;
     const birthYear = parseInt(d.dateOfBirth.split('-')[0], 10);
-    return (profile.taxYear - birthYear) < 17;
+    const underAge17 = (profile.taxYear - birthYear) < 17;
+    // IRS requires a valid SSN (not ITIN) for the child tax credit.
+    // If hasRequiredSSN is not set, default to true for backwards compatibility.
+    const hasSSN = d.hasRequiredSSN !== false;
+    return underAge17 && hasSSN;
   });
   const numQualifyingChildren = qualifyingChildren.length;
   items.push(lineItem('schedule8812.line4', numQualifyingChildren, 'Number of qualifying children under 17'));

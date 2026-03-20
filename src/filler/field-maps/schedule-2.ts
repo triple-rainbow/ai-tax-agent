@@ -26,14 +26,15 @@ const SCHEDULE_2_FIELD_MAP: Record<string, string> = {
   'schedule2.line6':  'form1[0].Page1[0].f1_16[0]',                       // Uncollected SS/Medicare on wages
   'schedule2.line7':  'form1[0].Page1[0].f1_17[0]',                       // Total additional SS/Medicare tax
   'schedule2.line8':  'form1[0].Page1[0].f1_18[0]',                       // Additional tax on IRAs
-  'schedule2.line9':  'form1[0].Page1[0].f1_19[0]',                       // Household employment taxes
-  'schedule2.line10': 'form1[0].Page1[0].f1_20[0]',                       // Reserved
-  'schedule2.line11': 'form1[0].Page1[0].f1_21[0]',                       // Additional Medicare Tax
-  'schedule2.line12': 'form1[0].Page1[0].f1_22[0]',                       // Net investment income tax
-  'schedule2.line13': 'form1[0].Page1[0].f1_23[0]',                       // Uncollected SS/Medicare from W-2
-  'schedule2.line14': 'form1[0].Page1[0].f1_24[0]',                       // Interest on installment income
-  'schedule2.line15': 'form1[0].Page1[0].f1_25[0]',                       // Interest on deferred gain
-  'schedule2.line16': 'form1[0].Page1[0].f1_26[0]',                       // Recapture of low-income housing credit
+  // f1_19 is a sub-field of line 8 (description for "from" checkbox) — skip it
+  'schedule2.line9':  'form1[0].Page1[0].f1_20[0]',                       // Household employment taxes
+  'schedule2.line10': 'form1[0].Page1[0].f1_21[0]',                       // Reserved for future use
+  'schedule2.line11': 'form1[0].Page1[0].f1_22[0]',                       // Additional Medicare Tax
+  'schedule2.line12': 'form1[0].Page1[0].f1_23[0]',                       // Net investment income tax
+  'schedule2.line13': 'form1[0].Page1[0].f1_24[0]',                       // Uncollected SS/Medicare from W-2
+  'schedule2.line14': 'form1[0].Page1[0].f1_25[0]',                       // Interest on installment income
+  'schedule2.line15': 'form1[0].Page1[0].f1_26[0]',                       // Interest on deferred gain
+  'schedule2.line16': 'form1[0].Page1[0].f1_27[0]',                       // Recapture of low-income housing credit
 
   // Part II continued (Page 2)
   'schedule2.line17a': 'form1[0].Page2[0].Line17a_ReadOrder[0].f2_02[0]', // Recapture of other credits

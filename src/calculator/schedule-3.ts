@@ -9,6 +9,7 @@ function getLine(form: FormResult, line: string): number {
 export interface Schedule3Deps {
   form8863: FormResult;
   scheduleR: FormResult;
+  form2441: FormResult;
 }
 
 /**
@@ -27,7 +28,11 @@ export function calculateSchedule3(
 
   // Line 1: Foreign tax credit (not implemented)
 
-  // Line 2: Credit for child and dependent care expenses (not implemented)
+  // Line 2: Credit for child and dependent care expenses (Form 2441)
+  const childCareCredit = getLine(deps.form2441, 'form2441.line11');
+  if (childCareCredit > 0) {
+    items.push(lineItem('schedule3.line2', childCareCredit, 'Child and dependent care credit', ['form2441.line11']));
+  }
 
   // Line 3: Education credits from Form 8863, line 19 (nonrefundable portion)
   const eduNonrefundable = getLine(deps.form8863, 'form8863.totalNonrefundable');
@@ -60,7 +65,7 @@ export function calculateSchedule3(
   }
 
   // Line 8: Add lines 1 through 4, 5a, 5b, and 7 → Form 1040, line 20
-  const line8 = eduNonrefundable + line7;
+  const line8 = childCareCredit + eduNonrefundable + line7;
   items.push(lineItem('schedule3.line8', line8, 'Total nonrefundable credits', ['schedule3.line3', 'schedule3.line7']));
 
   // ── Part II: Other Payments and Refundable Credits ──

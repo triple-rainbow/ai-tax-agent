@@ -18,7 +18,7 @@ export const fillPDFTool = tool(
 
       const profile = normalizeProfile(rawProfile as Record<string, any>);
       const taxResult = runCalculation(profile);
-      const result = await fillAllForms(taxResult, workspacePath, formsDir, profile.filingStatus);
+      const result = await fillAllForms(taxResult, workspacePath, formsDir, profile.filingStatus, profile);
       return JSON.stringify({ outputDir: result.outputDir, files: result.files });
     } catch (err: any) {
       return JSON.stringify({ error: `PDF filling failed: ${err.message}` });

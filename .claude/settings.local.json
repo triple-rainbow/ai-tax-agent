@@ -16,7 +16,14 @@
       "Bash(grep -r \"theme\\\\|instructions\\\\|helpMode\\\\|shortcuts\" /Users/triple/Code/ai-tax-filing/node_modules/@inquirer/prompts/dist/esm/types*.d.ts)",
       "Bash(npm list zod)",
       "Bash(node -e \"const z = require\\(''zod''\\); const schema = z.discriminatedUnion\\(''op'', [z.object\\({op: z.literal\\(''add''\\), values: z.array\\(z.number\\(\\)\\)}\\)]\\); console.log\\(JSON.stringify\\(schema._schema.def.schema, null, 2\\)\\);\")",
-      "Bash(wc -l /Users/triple/Code/ai-tax-filing/src/calculator/*.ts)"
+      "Bash(wc -l /Users/triple/Code/ai-tax-filing/src/calculator/*.ts)",
+      "Bash(git push:*)",
+      "Bash(gh pr:*)",
+      "Bash(wc -l /Users/triple/Code/ai-tax-filing/tax-rules/*.md)",
+      "Bash(grep -r \"import.meta.dirname\\\\|dirname\\\\|resolve\\\\|TAX_RULES\" /Users/triple/Code/ai-tax-filing/src/tools/*.ts)",
+      "Bash(grep -r \"form8949\\\\|form8889\\\\|form8959\\\\|form8960\\\\|form6781\\\\|form2210\" /Users/triple/Code/ai-tax-filing/src/calculator/*.ts)",
+      "Bash(xargs basename:*)",
+      "Bash(node -e \":*)"
     ]
   }
 }

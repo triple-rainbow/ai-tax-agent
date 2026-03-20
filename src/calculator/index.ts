@@ -18,6 +18,16 @@ import { calculateScheduleEI } from './schedule-ei.js';
 import { calculateScheduleJ } from './schedule-j.js';
 import { calculateForm1040 } from './form-1040.js';
 import { calculateForm6251 } from './form-6251.js';
+import { calculateForm8949 } from './form-8949.js';
+import { calculateForm8889 } from './form-8889.js';
+import { calculateForm8959 } from './form-8959.js';
+import { calculateForm8960 } from './form-8960.js';
+import { calculateForm6781 } from './form-6781.js';
+import { calculateForm2210 } from './form-2210.js';
+import { calculateForm2441 } from './form-2441.js';
+import { calculateForm4562 } from './form-4562.js';
+import { calculateForm8829 } from './form-8829.js';
+import { calculateForm7206 } from './form-7206.js';
 import { calculateEducationCredits } from './education-credits.js';
 import { calculateQBIDeduction } from './qbi-deduction.js';
 import { calculateSocialSecurityBenefits } from './social-security-worksheet.js';
@@ -127,6 +137,10 @@ export function calculateTaxReturn(profile: TaxpayerProfile): TaxResult {
   const scheduleC = calculateScheduleC(profile);
   logSchedule('Schedule C (Self-Employment)', scheduleC);
 
+  const scheduleC_line29 = scheduleC.lineItems.find(l => l.line === 'scheduleC.line29')?.value ?? 0;
+  const form8829 = calculateForm8829(profile, { scheduleC_line29 });
+  logSchedule('Form 8829 (Home Office)', form8829);
+
   const scheduleD = calculateScheduleD(profile);
   logSchedule('Schedule D (Capital Gains)', scheduleD);
 
@@ -136,16 +150,34 @@ export function calculateTaxReturn(profile: TaxpayerProfile): TaxResult {
   const scheduleF = calculateScheduleF(profile);
   logSchedule('Schedule F (Farm Income)', scheduleF);
 
-  // Step 2: Schedule 1 depends on Schedule C, E, F
-  logDetail('Step 2: Computing Schedule 1 (Additional Income & Adjustments)...');
-  const schedule1 = calculateSchedule1(profile, { scheduleC, scheduleE, scheduleF });
-  logSchedule('Schedule 1', schedule1);
+  const form8949 = calculateForm8949(profile);
+  logSchedule('Form 8949 (Capital Asset Sales)', form8949);
 
-  // Step 3: Schedule SE depends on Schedule C net profit
+  const form6781 = calculateForm6781(profile);
+  logSchedule('Form 6781 (Section 1256 Contracts)', form6781);
+
+  const form8889 = calculateForm8889(profile);
+  logSchedule('Form 8889 (HSA)', form8889);
+
+  const form4562 = calculateForm4562(profile);
+  logSchedule('Form 4562 (Depreciation)', form4562);
+
+  // Step 2: Schedule SE depends on Schedule C net profit
   const netSEIncome = scheduleC.lineItems.find(l => l.line === 'scheduleC.line31')?.value ?? 0;
-  logDetail(`Step 3: Computing Schedule SE (Self-Employment Tax), net SE income: ${fmtUSD(netSEIncome)}...`);
+  logDetail(`Step 2: Computing Schedule SE (Self-Employment Tax), net SE income: ${fmtUSD(netSEIncome)}...`);
   const scheduleSE = calculateScheduleSE(profile, netSEIncome);
   logSchedule('Schedule SE', scheduleSE);
+
+  // Step 2b: Form 7206 (SE health insurance deduction) — needs SE income and half SE tax
+  const halfSETax = (scheduleSE.lineItems.find(l => l.line === 'scheduleSE.line6')?.value ?? 0) / 2;
+  logDetail('Step 2b: Computing Form 7206 (SE Health Insurance Deduction)...');
+  const form7206 = calculateForm7206(profile, { netSEIncome, halfSETax });
+  logSchedule('Form 7206', form7206);
+
+  // Step 3: Schedule 1 depends on Schedule C, E, F, Form 7206
+  logDetail('Step 3: Computing Schedule 1 (Additional Income & Adjustments)...');
+  const schedule1 = calculateSchedule1(profile, { scheduleC, scheduleE, scheduleF, form7206 });
+  logSchedule('Schedule 1', schedule1);
 
   // Step 4: Schedule H (household employment taxes)
   logDetail('Step 4: Computing Schedule H (Household Employment Taxes)...');
@@ -298,9 +330,14 @@ export function calculateTaxReturn(profile: TaxpayerProfile): TaxResult {
   const scheduleR = calculateScheduleR(profile, agi, line18Estimate);
   logSchedule('Schedule R', scheduleR);
 
-  // Step 17: Schedule 3 (Additional Credits — education, elderly/disabled)
+  // Step 16b: Form 2441 (Child and Dependent Care Credit) — needs AGI and tax liability
+  logDetail('Step 16b: Computing Form 2441 (Child and Dependent Care Credit)...');
+  const form2441 = calculateForm2441(profile, { agi, taxLiabilityLimit: line18Estimate });
+  logSchedule('Form 2441', form2441);
+
+  // Step 17: Schedule 3 (Additional Credits — education, elderly/disabled, child care)
   logDetail('Step 17: Computing Schedule 3 (Additional Credits)...');
-  const schedule3 = calculateSchedule3(profile, { form8863, scheduleR });
+  const schedule3 = calculateSchedule3(profile, { form8863, scheduleR, form2441 });
   logSchedule('Schedule 3', schedule3);
 
   // Step 18: Schedule 8812 (Child Tax Credit / ACTC)
@@ -354,12 +391,45 @@ export function calculateTaxReturn(profile: TaxpayerProfile): TaxResult {
   logDetail('Form 1040 (final):');
   logFormResult(form1040);
 
+  // Step 22: Form 8959 (Additional Medicare Tax) — detailed breakdown
+  const totalMedicareWages = profile.income.wages.reduce((sum, w) => sum + w.medicareWages, 0);
+  const totalMedicareTaxWithheld = profile.income.wages.reduce((sum, w) => sum + w.medicareTax, 0);
+  logDetail('Step 22: Computing Form 8959 (Additional Medicare Tax)...');
+  const form8959 = calculateForm8959(profile, { totalMedicareWages, totalMedicareTaxWithheld, netSEIncome });
+  logSchedule('Form 8959', form8959);
+
+  // Step 23: Form 8960 (Net Investment Income Tax) — detailed breakdown
+  const rentalIncome = getLine(scheduleE, 'scheduleE.line26');
+  logDetail('Step 23: Computing Form 8960 (Net Investment Income Tax)...');
+  const form8960 = calculateForm8960(profile, {
+    taxableInterest: getLine(scheduleB, 'scheduleB.line4'),
+    ordinaryDividends: getLine(scheduleB, 'scheduleB.line6'),
+    capitalGainLoss: getLine(scheduleD, 'scheduleD.line21'),
+    rentalIncome,
+    agi,
+  });
+  logSchedule('Form 8960', form8960);
+
+  // Step 24: Form 2210 (Estimated Tax Penalty)
+  const totalTaxForPenalty = getLine(form1040, '1040.line24');
+  const totalWithheldForPenalty = getLine(form1040, '1040.line33');
+  // Use prior year tax if available, otherwise use current year as fallback
+  const priorYearTax = totalTaxForPenalty; // TODO: use actual prior year tax from profile when available
+  logDetail('Step 24: Computing Form 2210 (Estimated Tax Penalty)...');
+  const form2210 = calculateForm2210(profile, {
+    totalTax: totalTaxForPenalty,
+    totalWithheld: totalWithheldForPenalty,
+    priorYearTax,
+  });
+  logSchedule('Form 2210', form2210);
+
   // Collect all forms that have content
   const forms = [
     form1040, schedule1, scheduleA, scheduleB, scheduleC, scheduleD,
     scheduleSE, schedule1A, form6251, form8863,
     schedule2, schedule3, schedule8812,
     scheduleE, scheduleF, scheduleH, scheduleR, scheduleEI, scheduleJ,
+    form8949, form8889, form8959, form8960, form6781, form2210, form2441, form4562, form8829, form7206,
   ].filter(f => f.lineItems.length > 0);
 
   const totalTax = getLine(form1040, '1040.line24');
@@ -394,6 +464,16 @@ export { calculateScheduleEI } from './schedule-ei.js';
 export { calculateScheduleJ } from './schedule-j.js';
 export { calculateForm1040 } from './form-1040.js';
 export { calculateForm6251 } from './form-6251.js';
+export { calculateForm8949 } from './form-8949.js';
+export { calculateForm8889 } from './form-8889.js';
+export { calculateForm8959 } from './form-8959.js';
+export { calculateForm8960 } from './form-8960.js';
+export { calculateForm6781 } from './form-6781.js';
+export { calculateForm2210 } from './form-2210.js';
+export { calculateForm2441 } from './form-2441.js';
+export { calculateForm4562 } from './form-4562.js';
+export { calculateForm8829 } from './form-8829.js';
+export { calculateForm7206 } from './form-7206.js';
 export { calculateEducationCredits } from './education-credits.js';
 export { calculateQBIDeduction } from './qbi-deduction.js';
 export { calculateSocialSecurityBenefits } from './social-security-worksheet.js';

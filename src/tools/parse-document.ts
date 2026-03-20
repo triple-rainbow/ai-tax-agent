@@ -100,7 +100,9 @@ Respond with JSON only:
   "data": { ... extracted fields ... }
 }
 
-For W-2: extract employer (name, ein, address), employee (name, address), wages, federalWithheld, socialSecurityWages, socialSecurityTax, medicareWages, medicareTax, stateWages, stateWithheld. Do NOT extract SSNs — they have been redacted for privacy.
+IMPORTANT: For every document type, include a "rawBoxes" field in data: a flat object mapping every visible box/field label to its content as a string (e.g. {"1": "52000.00", "2": "8500.00"}). This ensures no information is lost even if a typed field is missing. Do NOT include SSNs in rawBoxes — they have been redacted for privacy.
+
+For W-2: extract employer (name, ein, address), employee (name, address), wages, federalWithheld, socialSecurityWages, socialSecurityTax, medicareWages, medicareTax, socialSecurityTips (box 7), allocatedTips (box 8), dependentCareBenefits (box 10), nonqualifiedPlans (box 11), box12 as array of {code, amount} for each entry (e.g. code "D" for 401k deferrals, "W" for HSA, "DD" for health coverage cost, "E" for 403b, "G" for 457b, "AA" for Roth 401k, "BB" for Roth 403b), statutoryEmployee/retirementPlan/thirdPartySickPay booleans (box 13 checkboxes), other (box 14 text), stateWages, stateWithheld.
 For 1099-INT: extract payerName, interestIncome, earlyWithdrawalPenalty, federalWithheld.
 For 1099-DIV: extract payerName, ordinaryDividends, qualifiedDividends, capitalGainDistributions, federalWithheld.
 For 1099-NEC: extract payerName, nonemployeeCompensation, federalWithheld.
@@ -109,7 +111,8 @@ For 1099-R: extract payerName, grossDistribution, taxableAmount, taxableAmountNo
 For SSA-1099: extract totalBenefits, voluntaryWithheld.
 For 1098-T: extract institutionName, qualifiedExpenses, scholarships, studentName, yearOfStudy, isHalfTime.
 For 1040-ES: extract taxYear, quarter, paymentAmount.
-For prior-return: extract taxYear, agi, totalTax, totalWithheld, refundOrOwed.`;
+For prior-return: extract taxYear, agi, totalTax, totalWithheld, refundOrOwed.
+For unknown: extract formTitle (the form name/number as printed on the document), formYear (tax year if visible), and rawBoxes mapping every visible box/field label to its content as a string. This allows the data to be used later without asking the user.`;
 
         let response;
         if (fileResult.isImage) {

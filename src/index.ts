@@ -5,14 +5,28 @@ import { createChatModel } from './agent/model.js';
 import { createTaxAgentGraph } from './agent/graph.js';
 import { input } from '@inquirer/prompts';
 import path from 'path';
+import fs from 'fs/promises';
 
 async function main() {
-  const workspacePath = process.argv[2] || process.cwd();
+  const workspacePath = process.argv[2] || path.join(process.cwd(), 'workspace');
   const resolvedPath = path.resolve(workspacePath);
 
   console.log('=== AI Tax Filing Agent ===');
   console.log(`Workspace: ${resolvedPath}`);
   console.log('');
+
+  // Pre-scan documents directory so the agent doesn't need to call scanDocuments
+  const docsDir = path.join(resolvedPath, 'documents');
+  let docsList = '';
+  try {
+    const entries = await fs.readdir(docsDir, { withFileTypes: true });
+    const files = entries.filter(e => e.isFile()).map(e => e.name);
+    if (files.length > 0) {
+      docsList = `\n\nI have the following documents in my workspace:\n${files.map(f => `- ${f}`).join('\n')}`;
+    }
+  } catch {
+    // documents/ doesn't exist — that's fine, agent will ask for info directly
+  }
 
   const model = createChatModel();
   const graph = createTaxAgentGraph(model, resolvedPath);
@@ -29,7 +43,7 @@ async function main() {
     {
       messages: [{
         role: 'human' as const,
-        content: `I'd like to file my 2025 tax return. My workspace is at ${resolvedPath}. Please start by scanning my documents.`,
+        content: `I'd like to file my 2025 tax return. My workspace is at ${resolvedPath}.${docsList}\n\nPlease start by parsing each document listed above using parseDocument, then proceed with the tax filing process.`,
       }],
     },
     { ...threadConfig, streamMode: 'values' as const, recursionLimit: 500 },

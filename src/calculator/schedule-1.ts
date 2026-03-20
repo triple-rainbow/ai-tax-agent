@@ -6,6 +6,7 @@ interface Schedule1Deps {
   scheduleC: FormResult;
   scheduleE: FormResult;
   scheduleF: FormResult;
+  form7206: FormResult;
 }
 
 /**
@@ -67,9 +68,15 @@ export function calculateSchedule1(profile: TaxpayerProfile, deps: Schedule1Deps
     items.push(lineItem('schedule1.line15', seTaxDeduction, 'Deductible half of SE tax', ['scheduleC.line31']));
   }
 
+  // Line 17: Self-employed health insurance deduction (from Form 7206)
+  const seHealthDeduction = deps.form7206.lineItems.find(l => l.line === 'form7206.line14')?.value ?? 0;
+  if (seHealthDeduction > 0) {
+    items.push(lineItem('schedule1.line17', seHealthDeduction, 'Self-employed health insurance deduction', ['form7206.line14']));
+  }
+
   // Line 26: Total adjustments
-  const totalAdjustments = seTaxDeduction;
-  items.push(lineItem('schedule1.line26', totalAdjustments, 'Total adjustments to income', ['schedule1.line15']));
+  const totalAdjustments = seTaxDeduction + seHealthDeduction;
+  items.push(lineItem('schedule1.line26', totalAdjustments, 'Total adjustments to income', ['schedule1.line15', 'schedule1.line17']));
 
   return { formId: 'schedule1', lineItems: items };
 }

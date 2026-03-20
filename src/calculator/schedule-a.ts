@@ -15,13 +15,16 @@ function getSaltCap(filingStatus: string, agi: number): number {
   const saltConfig = taxRules.saltCap as Record<string, any>;
   const baseCap = saltConfig[filingStatus] ?? 40000;
   const phaseoutStart = saltConfig.phaseoutStart?.[filingStatus] ?? 500000;
-  const floor = filingStatus === 'married-filing-separately' ? 5000 : 10000;
+  const isMFS = filingStatus === 'married-filing-separately';
 
   if (agi <= phaseoutStart) return baseCap;
 
-  // SALT phaseout worksheet: cap = max(floor, baseCap - 0.30 * (AGI - phaseoutStart))
+  // SALT phaseout worksheet steps 6-9
   const reduction = (agi - phaseoutStart) * 0.30;
-  return Math.max(floor, baseCap - reduction);
+  const line9 = Math.max(10000, baseCap - reduction);
+
+  // Step 10: half of line 9 if married filing separately
+  return isMFS ? line9 / 2 : line9;
 }
 
 /**
@@ -186,7 +189,21 @@ export function calculateScheduleA(profile: TaxpayerProfile, agi: number = 0): F
 
   // --- Taxes You Paid (Lines 5-7) ---
 
-  const saltTotal = itemized.stateAndLocalTaxes ?? 0;
+  // Prefer structured breakdown; fall back to aggregate on line 5a
+  const hasBreakdown = itemized.stateIncomeTax != null || itemized.realEstateTaxes != null || itemized.personalPropertyTax != null;
+  const line5a = hasBreakdown ? (itemized.stateIncomeTax ?? 0) : (itemized.stateAndLocalTaxes ?? 0);
+  const line5b = hasBreakdown ? (itemized.realEstateTaxes ?? 0) : 0;
+  const line5c = hasBreakdown ? (itemized.personalPropertyTax ?? 0) : 0;
+
+  items.push(lineItem('scheduleA.line5a', line5a, 'State and local income taxes'));
+  if (line5b > 0) {
+    items.push(lineItem('scheduleA.line5b', line5b, 'State and local real estate taxes'));
+  }
+  if (line5c > 0) {
+    items.push(lineItem('scheduleA.line5c', line5c, 'State and local personal property taxes'));
+  }
+
+  const saltTotal = line5a + line5b + line5c;
   items.push(lineItem('scheduleA.line5d', saltTotal, 'State and local taxes (total)', ['scheduleA.line5a', 'scheduleA.line5b', 'scheduleA.line5c']));
 
   const saltCap = getSaltCap(profile.filingStatus, agi);
