@@ -78,7 +78,7 @@ export const DEFAULT_TAX_SITUATIONS: TaxSituation[] = [
   { id: 'student_loan', label: 'Student loan interest', relatedSchedule: 'Schedule 1', selected: false },
   { id: 'educator', label: 'Educator expenses', relatedSchedule: 'Schedule 1', selected: false },
   { id: 'hsa', label: 'HSA contributions', selected: false },
-  { id: 'ira_401k', label: 'IRA/401k contributions', selected: false },
+  { id: 'ira_401k', label: 'IRA basis / Roth conversions / Roth distributions (Form 8606)', selected: false },
   { id: 'estimated_payments', label: 'Estimated tax payments', selected: false },
   { id: 'child_care', label: 'Child care expenses', selected: false },
   { id: 'home_office', label: 'Home office (self-employed)', relatedSchedule: 'Schedule C', selected: false },

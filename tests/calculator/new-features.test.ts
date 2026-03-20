@@ -7,6 +7,7 @@ import { calculateEducationCredits } from '../../src/calculator/education-credit
 import { calculateQBIDeduction } from '../../src/calculator/qbi-deduction.js';
 import { calculateSchedule1A } from '../../src/calculator/schedule-1a.js';
 import { calculateForm6251 } from '../../src/calculator/form-6251.js';
+import { calculateForm8606 } from '../../src/calculator/form-8606.js';
 
 function makeProfile(overrides: Record<string, any> = {}) {
   return {
@@ -184,6 +185,72 @@ describe('IRA and Pension distributions', () => {
     const line5b = form1040.lineItems.find(l => l.line === '1040.line5b');
     expect(line5a?.value).toBe(30000);
     expect(line5b?.value).toBe(25000);
+  });
+
+  it('uses Form 8606 to split taxable and nontaxable IRA amounts for a backdoor Roth conversion', () => {
+    const profile = makeProfile({
+      income: {
+        wages: [],
+        interest: [],
+        dividends: [],
+        selfEmployment: [],
+        capitalGains: [],
+        otherIncome: [],
+        iraDistributions: [{
+          payerName: 'Fidelity',
+          grossDistribution: 7000,
+          taxableAmountNotDetermined: true,
+          isIRA: true,
+          iraType: 'traditional',
+          convertedToRoth: true,
+        }],
+      },
+      form8606: {
+        nondeductibleTraditionalContributions: 7000,
+        priorTraditionalIRABasis: 0,
+        yearEndTraditionalIRAValue: 0,
+      },
+    });
+
+    const form8606 = calculateForm8606(profile);
+    expect(form8606.lineItems.find(l => l.line === 'form8606.line18')?.value).toBe(0);
+
+    const result = calculateTaxReturn(profile);
+    const form1040 = result.forms.find(f => f.formId === '1040')!;
+    expect(form1040.lineItems.find(l => l.line === '1040.line4a')?.value).toBe(7000);
+    expect(form1040.lineItems.find(l => l.line === '1040.line4b')?.value).toBe(0);
+  });
+
+  it('taxes only the pre-tax portion of pro-rata traditional IRA distributions', () => {
+    const profile = makeProfile({
+      income: {
+        wages: [],
+        interest: [],
+        dividends: [],
+        selfEmployment: [],
+        capitalGains: [],
+        otherIncome: [],
+        iraDistributions: [{
+          payerName: 'IRA Custodian',
+          grossDistribution: 10000,
+          taxableAmountNotDetermined: true,
+          isIRA: true,
+          iraType: 'traditional',
+        }],
+      },
+      form8606: {
+        priorTraditionalIRABasis: 2000,
+        yearEndTraditionalIRAValue: 0,
+      },
+    });
+
+    const form8606 = calculateForm8606(profile);
+    expect(form8606.lineItems.find(l => l.line === 'form8606.line15c')?.value).toBe(8000);
+
+    const result = calculateTaxReturn(profile);
+    const form1040 = result.forms.find(f => f.formId === '1040')!;
+    expect(form1040.lineItems.find(l => l.line === '1040.line4a')?.value).toBe(10000);
+    expect(form1040.lineItems.find(l => l.line === '1040.line4b')?.value).toBe(8000);
   });
 });
 

@@ -27,6 +27,7 @@ import { mapForm8863ToFields } from './field-maps/form-8863.js';
 import { mapForm4562ToFields } from './field-maps/form-4562.js';
 import { mapForm8829ToFields } from './field-maps/form-8829.js';
 import { mapForm7206ToFields } from './field-maps/form-7206.js';
+import { mapForm8606ToFields } from './field-maps/form-8606.js';
 import { fillPdf } from './fill-pdf.js';
 import { writeSummary } from './summary-writer.js';
 
@@ -65,6 +66,7 @@ const FORM_TEMPLATES: Record<string, string> = {
   form4562: 'f4562-2025.pdf',
   form8829: 'f8829-2025.pdf',
   form7206: 'f7206-2025.pdf',
+  form8606: 'f8606-2025.pdf',
 };
 
 /** Map from formId to the field-mapping function */
@@ -96,6 +98,7 @@ const FIELD_MAPPERS: Record<
   form4562: mapForm4562ToFields,
   form8829: mapForm8829ToFields,
   form7206: mapForm7206ToFields,
+  form8606: mapForm8606ToFields,
 };
 
 /**
@@ -131,6 +134,7 @@ const NAME_HEADER_FIELDS: Record<string, string> = {
   form4562:     'topmostSubform[0].Page1[0].f1_1[0]',
   form8829:     'topmostSubform[0].Page1[0].f1_01[0]',
   form7206:     'topmostSubform[0].Page1[0].f1_1[0]',
+  form8606:     'topmostSubform[0].Page1[0].f1_01[0]',
 };
 
 /**
@@ -197,11 +201,11 @@ export async function fillAllForms(
       const P1 = 'topmostSubform[0].Page1[0]';
       const tp = profile.taxpayer;
       const middleInitial = ''; // not tracked in profile
-      fieldValues[`${P1}.f1_07[0]`] = middleInitial
+      fieldValues[`${P1}.f1_14[0]`] = middleInitial
         ? `${tp.firstName} ${middleInitial}`
         : tp.firstName;
-      fieldValues[`${P1}.f1_08[0]`] = tp.lastName;
-      // SSN (f1_09) intentionally omitted — user fills in manually
+      fieldValues[`${P1}.f1_15[0]`] = tp.lastName;
+      // SSN (f1_16) intentionally omitted — user fills in manually
       if (tp.address) {
         const addr = `${P1}.Address_ReadOrder[0]`;
         fieldValues[`${addr}.f1_20[0]`] = tp.address.street;
@@ -211,9 +215,9 @@ export async function fillAllForms(
       }
       if (profile.spouse) {
         const sp = profile.spouse;
-        fieldValues[`${P1}.f1_10[0]`] = sp.firstName;
-        fieldValues[`${P1}.f1_11[0]`] = sp.lastName;
-        // Spouse SSN (f1_12) intentionally omitted
+        fieldValues[`${P1}.f1_17[0]`] = sp.firstName;
+        fieldValues[`${P1}.f1_18[0]`] = sp.lastName;
+        // Spouse SSN (f1_19) intentionally omitted
       }
     }
 

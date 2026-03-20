@@ -3,9 +3,11 @@ import { mapResultToFields, getFieldMap } from '../../src/filler/field-maps/form
 import { writeSummary } from '../../src/filler/summary-writer.js';
 import { fillAllForms } from '../../src/filler/index.js';
 import type { TaxResult, LineItem } from '../../src/models/tax-result.js';
+import type { TaxpayerProfile } from '../../src/models/taxpayer-profile.js';
 import fs from 'fs/promises';
 import path from 'path';
 import os from 'os';
+import { PDFDocument } from 'pdf-lib';
 
 describe('mapResultToFields', () => {
   it('maps 1040 line items to PDF field names', () => {
@@ -224,5 +226,73 @@ describe('fillAllForms', () => {
     // Only summary.txt, no PDF for unknown form
     expect(files.length).toBe(1);
     expect(files[0]).toContain('summary.txt');
+  });
+
+  it('fills taxpayer and spouse names into the 2025 Form 1040 name boxes', async () => {
+    const result: TaxResult = {
+      forms: [
+        {
+          formId: '1040',
+          lineItems: [
+            { line: '1040.line1a', value: 75000, label: 'Wages' },
+            { line: '1040.line9', value: 75000, label: 'Total income' },
+            { line: '1040.line24', value: 8000, label: 'Total tax' },
+          ],
+        },
+      ],
+      totalTax: 8000,
+      totalWithheld: 10000,
+      totalRefundOrOwed: 2000,
+      summary: 'Test',
+    };
+
+    const profile: TaxpayerProfile = {
+      taxYear: 2025,
+      filingStatus: 'married-filing-jointly',
+      taxpayer: {
+        firstName: 'Jane',
+        lastName: 'Doe',
+        ssn: '123-45-6789',
+        dateOfBirth: '1990-01-01',
+        address: { street: '123 Main St', city: 'Springfield', state: 'IL', zip: '62701' },
+      },
+      spouse: {
+        firstName: 'John',
+        lastName: 'Doe',
+        ssn: '987-65-4321',
+        dateOfBirth: '1991-02-02',
+        address: { street: '123 Main St', city: 'Springfield', state: 'IL', zip: '62701' },
+      },
+      dependents: [],
+      income: {
+        wages: [],
+        interest: [],
+        dividends: [],
+        selfEmployment: [],
+        capitalGains: [],
+        otherIncome: [],
+      },
+      deductions: { strategy: 'standard' },
+    };
+
+    const formsDir = path.resolve(process.cwd(), 'forms');
+    const { files } = await fillAllForms(result, tmpDir, formsDir, profile.filingStatus, profile);
+    const filledPath = files.find((file) => file.endsWith('filled-f1040-2025.pdf'));
+
+    expect(filledPath).toBeDefined();
+
+    const pdfBytes = await fs.readFile(filledPath!);
+    const pdfDoc = await PDFDocument.load(pdfBytes);
+    const form = pdfDoc.getForm();
+
+    expect(form.getTextField('topmostSubform[0].Page1[0].f1_14[0]').getText()).toBe('Jane');
+    expect(form.getTextField('topmostSubform[0].Page1[0].f1_15[0]').getText()).toBe('Doe');
+    expect(form.getTextField('topmostSubform[0].Page1[0].f1_17[0]').getText()).toBe('John');
+    expect(form.getTextField('topmostSubform[0].Page1[0].f1_18[0]').getText()).toBe('Doe');
+
+    expect(form.getTextField('topmostSubform[0].Page1[0].f1_07[0]').getText()).toBeUndefined();
+    expect(form.getTextField('topmostSubform[0].Page1[0].f1_08[0]').getText()).toBeUndefined();
+    expect(form.getTextField('topmostSubform[0].Page1[0].f1_10[0]').getText()).toBeUndefined();
+    expect(form.getTextField('topmostSubform[0].Page1[0].f1_11[0]').getText()).toBeUndefined();
   });
 });

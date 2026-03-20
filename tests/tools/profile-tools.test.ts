@@ -29,6 +29,7 @@ import {
   setStandardDeductionTool,
   setItemizedDeductionsTool,
   setEstimatedPaymentsTool,
+  addForm8606DataTool,
   addMiscDataTool,
 } from '../../src/tools/profile-tools.js';
 
@@ -296,6 +297,26 @@ describe('addMiscDataTool', () => {
     }, fakeConfig);
     const { taxpayerProfile } = extractCommand(result);
     expect(taxpayerProfile.educationExpenses).toHaveLength(1);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// addForm8606Data
+// ---------------------------------------------------------------------------
+
+describe('addForm8606DataTool', () => {
+  it('stores form 8606 data on the profile', async () => {
+    const result = await addForm8606DataTool.invoke({
+      data: {
+        nondeductibleTraditionalContributions: 7000,
+        priorTraditionalIRABasis: 6500,
+        traditionalToRothConversions: 7000,
+      },
+    }, fakeConfig);
+    const { taxpayerProfile, message } = extractCommand(result);
+    expect(taxpayerProfile.form8606.nondeductibleTraditionalContributions).toBe(7000);
+    expect(taxpayerProfile.form8606.priorTraditionalIRABasis).toBe(6500);
+    expect(message).toContain('Form 8606');
   });
 });
 

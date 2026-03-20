@@ -13,7 +13,7 @@ const SITUATION_EXPLANATIONS: Record<string, string> = {
   student_loan: 'Deduct up to $2,500 in student loan interest (Form 1098-E). Phases out at higher incomes. Taken as an above-the-line adjustment.',
   educator: 'K-12 teachers can deduct up to $300 of unreimbursed classroom supplies. Both spouses can claim if both are educators ($600 total).',
   hsa: 'Deduct contributions to a Health Savings Account (Form 8889). Must have a high-deductible health plan (HDHP). Limits vary by coverage type.',
-  ira_401k: 'Traditional IRA contributions may be deductible depending on income and workplace plan coverage. 401k deferrals reduce taxable wages on W-2.',
+  ira_401k: 'Form 8606 covers nondeductible traditional IRA contributions, basis tracking, traditional-to-Roth conversions, and taxable Roth IRA distributions. This usually comes up with backdoor Roths or IRA basis from prior years.',
   estimated_payments: 'Quarterly estimated tax payments (1040-ES) made during the year. Applied as credits against your total tax liability.',
   child_care: 'Credit for child/dependent care expenses so you (and spouse) can work. Up to $3,000 for one or $6,000 for two+ dependents (Form 2441).',
   home_office: 'Self-employed individuals can deduct home office expenses. Simplified method: $5/sq ft up to 300 sq ft. Regular method uses actual expenses.',

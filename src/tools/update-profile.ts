@@ -181,6 +181,10 @@ export function mergeProfileData(
     case 'estimatedPayments':
       updated.estimatedPayments = data as any;
       return updated;
+    case '8606':
+    case 'form8606':
+      updated.form8606 = data as any;
+      return updated;
     case '1040-ES': {
       // Model sends individual { quarter, paymentAmount } or an array of them.
       // Also handle nested { estimatedPayments: { q2: 29000 } } shape.

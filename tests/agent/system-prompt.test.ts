@@ -8,7 +8,7 @@ describe('buildSystemPrompt', () => {
 
   it('includes tool names', () => {
     const p = buildSystemPrompt('/workspace');
-    expect(p).toContain('scanDocuments');
+    expect(p).toContain('parseDocument');
     expect(p).toContain('calculateTaxes');
     expect(p).toContain('fillPDF');
     expect(p).toContain('showSituationChecklist');
@@ -18,6 +18,7 @@ describe('buildSystemPrompt', () => {
     const p = buildSystemPrompt('/workspace');
     expect(p).toContain('Mortgage interest');
     expect(p).toContain('Charitable donations');
+    expect(p).toContain('Form 8606');
   });
 
   it('includes workspace path', () => {

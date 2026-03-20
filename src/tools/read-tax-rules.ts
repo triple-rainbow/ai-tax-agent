@@ -25,6 +25,7 @@ export const listTaxRulesTool = tool(
         if (f.includes('4562')) return `${f} — Form 4562 (Depreciation and Amortization: Section 179, MACRS, bonus depreciation)`;
         if (f.includes('8829')) return `${f} — Form 8829 (Expenses for Business Use of Your Home: regular method, business %, depreciation)`;
         if (f.includes('7206')) return `${f} — Form 7206 (Self-Employed Health Insurance Deduction: premiums, LTC, income limit)`;
+        if (f.includes('8606')) return `${f} — Form 8606 (Nondeductible traditional IRAs, Roth conversions, Roth IRA distributions, basis tracking)`;
         if (f.includes('8863')) return `${f} — Form 8863 (Education Credits: American Opportunity and Lifetime Learning)`;
         if (f.includes('8949')) return `${f} — Form 8949 (Sales and Dispositions of Capital Assets)`;
         if (f.includes('8889')) return `${f} — Form 8889 (Health Savings Accounts)`;

@@ -84,6 +84,19 @@ describe('normalizeProfile', () => {
     expect(profile.estimatedPayments?.q2).toBe(5000);
   });
 
+  it('preserves Form 8606 data during normalization', () => {
+    const profile = normalizeProfile({
+      filingStatus: 'single',
+      form8606: {
+        nondeductibleTraditionalContributions: 7000,
+        priorTraditionalIRABasis: 12000,
+      },
+    });
+
+    expect(profile.form8606?.nondeductibleTraditionalContributions).toBe(7000);
+    expect(profile.form8606?.priorTraditionalIRABasis).toBe(12000);
+  });
+
   it('does not crash when income is completely missing', () => {
     const profile = normalizeProfile({ filingStatus: 'single' });
 

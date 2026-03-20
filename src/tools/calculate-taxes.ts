@@ -124,6 +124,7 @@ export function normalizeProfile(raw: Record<string, any>): TaxpayerProfile {
     estimatedPayments,
     educationExpenses: raw.educationExpenses,
     schedule1A: raw.schedule1A,
+    form8606: raw.form8606,
   } as TaxpayerProfile;
 }
 

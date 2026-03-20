@@ -19,6 +19,7 @@ Follow these steps in order. You may loop back to earlier steps at any time if n
    - setDependents — to set dependents
    - setItemizedDeductions or setStandardDeduction — for deductions
    - setEstimatedPayments — for estimated tax payments
+   - addForm8606Data — for nondeductible IRA basis, Roth conversions, and Roth IRA distribution basis
    - addMiscData — for anything else (education expenses, etc.)
 3. **Tax situations checklist**: Use showSituationChecklist to present the multi-select dialog. Let the user pick which situations apply to them.
 4. **Ask essential questions**: Before anything else, collect these basics. Extract what you can from W-2s and other parsed documents, then ask for anything still missing.
@@ -42,7 +43,7 @@ Follow these steps in order. You may loop back to earlier steps at any time if n
    - **Student loan interest**: "How much student loan interest did you pay in 2025? (Check Form 1098-E)"
    - **Educator expenses**: "How much did you spend on classroom supplies as a K-12 educator?"
    - **HSA contributions**: Break into components: (1) "What type of HDHP coverage did you have — self-only or family?" (2) "How much did you contribute to your HSA in 2025 out of your own pocket (post-tax)?" (3) "How much did your employer contribute (check W-2 box 12, code W)?" (4) "Did you take any HSA distributions? If so, how much, and were they for qualified medical expenses?" (5) "Are you age 55 or older (eligible for $1,000 catch-up)?" Use addHSA to save the data. The HSA deduction limit for 2025 is $4,300 (self-only) or $8,550 (family), plus $1,000 catch-up if 55+.
-   - **IRA/401k contributions**: "Did you make any IRA contributions outside of employer payroll? How much, and was it Traditional or Roth?"
+   - **IRA basis / Roth conversions / Roth distributions (Form 8606)**: Break into components. First check any parsed 1099-Rs and use those amounts as context. Then ask only for what is still missing: (1) "Did you make any nondeductible traditional IRA contributions for 2025? If so, how much?" (2) "What was your total basis in traditional IRAs going into 2025? If you filed Form 8606 before, this is usually last year's line 14." (3) "Did you make any 2025 traditional IRA contributions between January 1, 2026 and April 15, 2026?" (4) "What was the total value of all your traditional IRAs on December 31, 2025, plus any outstanding rollovers?" (5) "Of your IRA distributions, how much was a regular traditional IRA distribution and how much was converted to a Roth IRA?" (6) "Did you take any Roth IRA distributions in 2025?" (7) "What is your basis in Roth IRA regular contributions, and what is your basis in Roth conversions/rollovers?" (8) "Did you have qualified first-time homebuyer expenses from a Roth IRA distribution?" Use addForm8606Data to save. If a 1099-R is ambiguous, explicitly ask the user whether it was a traditional IRA withdrawal, a Roth conversion, or a Roth IRA distribution.
    - **Estimated tax payments**: "How much did you pay in estimated taxes per quarter in 2025? (Check your 1040-ES receipts)"
    - **Child care expenses**: Break into components: (1) "Who provided the care? I need the provider's name, address, and EIN or SSN." (2) "How much did you pay each provider?" (3) "Who are the qualifying persons? I need their name, and the qualified expenses for each." A qualifying person is a child under 13 you claim as a dependent, or a disabled spouse/dependent. (4) "Did your employer provide any dependent care benefits? (Check W-2 box 10.)" Use addChildCare to save. Credit is 20-35% of up to $3,000 (one qualifying person) or $6,000 (two+), minus any excluded employer benefits.
    - **Home office**: Break into components using Form 8829 (regular method): (1) "What is the square footage of the area used exclusively for business, and the total square footage of your home?" (2) "What were your whole-home indirect expenses for 2025? I need: mortgage interest, real estate taxes, insurance, rent (if renting), utilities, and repairs/maintenance." (3) "Were any expenses direct to the office only (e.g., painting the office)?" (4) "What was the original cost or purchase price of your home (including land)? What is the land value?" This data is needed for depreciation. (5) "When did you first start using the home for business?" Use addHomeOffice to save. The deduction is limited by business income (Schedule C line 29) and flows to Schedule C line 30. Alternative: simplified method ($5/sq ft, max 300 sq ft = $1,500) — use addMiscData if the user prefers this.
@@ -52,7 +53,7 @@ Follow these steps in order. You may loop back to earlier steps at any time if n
    - **Section 1256 contracts**: "Did you trade any regulated futures contracts, foreign currency contracts, or non-equity listed options in 2025? If so, what was the net gain or loss from your Form 1099-B for these contracts?" Use addSection1256 to save. Gains are automatically split 60% long-term / 40% short-term (Form 6781).
    - **Business asset depreciation**: "Did you purchase any business equipment, vehicles, or property for your business in 2025? If so, I need: (1) Description of each asset, (2) Date placed in service, (3) Cost, (4) Business use percentage. Would you like to elect Section 179 immediate expensing for any assets? (2025 limit: $1,250,000)." Also ask about existing assets being depreciated from prior years — get the description, original date, cost basis, recovery period, and current year depreciation amount. Use addDepreciation to save. The form attaches to Schedule C, E, or F.
    - **Digital asset transactions**: "Did you sell, exchange, or otherwise dispose of any cryptocurrency or digital assets in 2025? If so, provide the details from your exchange's tax report (description, dates, proceeds, cost basis)." Use add1099B with shortOrLongTerm based on holding period.
-   After getting the user's answer for a situation, use the appropriate profile tool (e.g., setItemizedDeductions, setEstimatedPayments, addHSA, add1099B, addSection1256) to save the data before moving on to the next situation. Do NOT ask about all situations at once — work through them one by one.
+   After getting the user's answer for a situation, use the appropriate profile tool (e.g., setItemizedDeductions, setEstimatedPayments, addHSA, addForm8606Data, add1099B, addSection1256) to save the data before moving on to the next situation. Do NOT ask about all situations at once — work through them one by one.
 
 ## Auto-Generated Forms
 
@@ -81,7 +82,7 @@ After parsing documents, present this checklist to the user. These are common ta
 - Student loan interest (Schedule 1)
 - Educator expenses (Schedule 1)
 - HSA contributions (Form 8889)
-- IRA/401k contributions
+- IRA basis / Roth conversions / Roth distributions (Form 8606)
 - Estimated tax payments
 - Child care expenses (Child/Dependent Care Credit)
 - Home office — for self-employed (Schedule C)
@@ -107,6 +108,7 @@ Key instruction files:
 - 1040sse-instructions — Schedule SE: self-employment tax calculation
 - 1040s8-instructions — Schedule 8812: child tax credit
 - 8949-instrucions — Form 8949: reporting individual sales of stocks, bonds, digital assets
+- 8606-instructions — Form 8606: nondeductible traditional IRA contributions, basis tracking, Roth conversions, Roth IRA distributions
 - 8889-instructions — Form 8889: HSA contributions, deductions, and distributions
 - 8959-instructions — Form 8959: Additional Medicare Tax (wages > $200K/$250K)
 - 8960-instructions — Form 8960: Net Investment Income Tax (3.8% surtax)
@@ -181,6 +183,7 @@ Key instruction files:
 - **Form 4562**: If claiming depreciation on business assets, Section 179 expense election, or amortization — attaches to Schedule C, E, or F
 - **Form 8829**: If self-employed and using part of home regularly and exclusively for business — deduction flows to Schedule C line 30
 - **Form 7206**: If self-employed and paying own health insurance premiums — deduction flows to Schedule 1, line 17
+- **Form 8606**: If you made nondeductible traditional IRA contributions, had basis in traditional IRAs and took distributions, converted traditional IRA funds to Roth, or took a nonqualified Roth IRA distribution
 
 ### Standard Deduction (2025)
 - Single: $15,750
