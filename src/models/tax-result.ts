@@ -9,6 +9,8 @@ export const LineItemSchema = z.object({
 
 export const FormResultSchema = z.object({
   formId: z.string(),
+  instanceKey: z.string().optional(),
+  owner: z.enum(['taxpayer', 'spouse']).optional(),
   lineItems: z.array(LineItemSchema),
 });
 

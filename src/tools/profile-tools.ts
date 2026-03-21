@@ -510,9 +510,15 @@ export const addSEHealthInsuranceTool = tool(
 // ---------------------------------------------------------------------------
 
 export const addForm8606DataTool = tool(
-  async ({ data }, config: RunnableConfig) => {
+  async ({ person = 'taxpayer', data }, config: RunnableConfig) => {
     const profile = getProfile();
-    const updated = { ...profile, form8606: data };
+    const updated = {
+      ...profile,
+      form8606: {
+        ...(profile.form8606 ?? {}),
+        [person]: data,
+      },
+    };
     const parts: string[] = [];
     if (data.nondeductibleTraditionalContributions) {
       parts.push(`$${data.nondeductibleTraditionalContributions.toLocaleString()} nondeductible traditional IRA contributions`);
@@ -525,14 +531,15 @@ export const addForm8606DataTool = tool(
     }
     return profileCommand(
       updated,
-      `Form 8606 data set: ${parts.join(', ') || 'IRA basis/distribution details saved'}.`,
+      `Form 8606 data set for the ${person}: ${parts.join(', ') || 'IRA basis/distribution details saved'}.`,
       config,
     );
   },
   {
     name: 'addForm8606Data',
-    description: 'Add Form 8606 data for nondeductible traditional IRA contributions, basis, traditional-to-Roth conversions, and Roth IRA distributions.',
+    description: 'Add Form 8606 data for one person at a time. For married filers, call separately for taxpayer and spouse because each spouse who needs Form 8606 must file their own copy.',
     schema: z.object({
+      person: z.enum(['taxpayer', 'spouse']).optional().describe('Which person this Form 8606 data belongs to. Defaults to taxpayer.'),
       data: Form8606DataSchema.describe('Form 8606 data: nondeductible traditional IRA contributions, prior basis, year-end IRA value, conversions, Roth distribution basis, and related amounts'),
     }),
   },

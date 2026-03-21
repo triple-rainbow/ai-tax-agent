@@ -107,7 +107,7 @@ For 1099-INT: extract payerName, interestIncome, earlyWithdrawalPenalty, federal
 For 1099-DIV: extract payerName, ordinaryDividends, qualifiedDividends, capitalGainDistributions, federalWithheld.
 For 1099-NEC: extract payerName, nonemployeeCompensation, federalWithheld.
 For 1099-B: extract transactions array with description, dateAcquired, dateSold, proceeds, costBasis, gainLoss, shortOrLongTerm.
-For 1099-R: extract payerName, grossDistribution, taxableAmount, taxableAmountNotDetermined, distributionCode, isIRA, iraType ("traditional" or "roth" if discernible), convertedToRoth (true only if the document clearly indicates a Roth conversion), federalWithheld.
+For 1099-R: extract payerName, recipientName, grossDistribution, taxableAmount, taxableAmountNotDetermined, distributionCode, isIRA, iraType ("traditional" or "roth" if discernible), convertedToRoth (true only if the document clearly indicates a Roth conversion), federalWithheld.
 For SSA-1099: extract totalBenefits, voluntaryWithheld.
 For 1098-T: extract institutionName, qualifiedExpenses, scholarships, studentName, yearOfStudy, isHalfTime.
 For 1040-ES: extract taxYear, quarter, paymentAmount.

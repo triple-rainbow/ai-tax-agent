@@ -28,7 +28,7 @@ import { calculateForm2441 } from './form-2441.js';
 import { calculateForm4562 } from './form-4562.js';
 import { calculateForm8829 } from './form-8829.js';
 import { calculateForm7206 } from './form-7206.js';
-import { calculateForm8606 } from './form-8606.js';
+import { calculateForm8606, calculateForm8606Forms, getOwnerSpecificIRADistributions } from './form-8606.js';
 import { calculateEducationCredits } from './education-credits.js';
 import { calculateQBIDeduction } from './qbi-deduction.js';
 import { calculateSocialSecurityBenefits } from './social-security-worksheet.js';
@@ -43,19 +43,38 @@ function getLine(form: FormResult, line: string): number {
 /**
  * Compute IRA distribution amounts (lines 4a/4b).
  */
-function computeIRADistributions(profile: TaxpayerProfile, form8606?: FormResult): { gross: number; taxable: number } {
+function computeIRADistributions(profile: TaxpayerProfile, form8606Forms: FormResult[] = []): { gross: number; taxable: number } {
   const dists = profile.income.iraDistributions ?? [];
-  const grossFromForms = (form8606?.lineItems.find(l => l.line === 'form8606.line7')?.value ?? 0) +
-    (form8606?.lineItems.find(l => l.line === 'form8606.line8')?.value ?? 0) +
-    (form8606?.lineItems.find(l => l.line === 'form8606.line19')?.value ?? 0);
+  const grossFromForms = form8606Forms.reduce((sum, form8606) => (
+    sum +
+    (form8606.lineItems.find(l => l.line === 'form8606.line7')?.value ?? 0) +
+    (form8606.lineItems.find(l => l.line === 'form8606.line8')?.value ?? 0) +
+    (form8606.lineItems.find(l => l.line === 'form8606.line19')?.value ?? 0)
+  ), 0);
   const grossFrom1099R = dists.reduce((sum, d) => sum + d.grossDistribution, 0);
   const gross = grossFrom1099R || grossFromForms;
 
-  if (form8606 && form8606.lineItems.length > 0) {
-    const taxable = (form8606.lineItems.find(l => l.line === 'form8606.line15c')?.value ?? 0) +
+  if (form8606Forms.length > 0) {
+    const formsTaxable = form8606Forms.reduce((sum, form8606) => (
+      sum +
+      (form8606.lineItems.find(l => l.line === 'form8606.line15c')?.value ?? 0) +
       (form8606.lineItems.find(l => l.line === 'form8606.line18')?.value ?? 0) +
-      (form8606.lineItems.find(l => l.line === 'form8606.line25c')?.value ?? 0);
-    return { gross, taxable };
+      (form8606.lineItems.find(l => l.line === 'form8606.line25c')?.value ?? 0)
+    ), 0);
+
+    const coveredOwners = new Set(form8606Forms.map(form => form.owner ?? 'taxpayer'));
+    const fallbackDistributions = dists.filter((dist) => {
+      if (!profile.spouse) return false;
+      if (coveredOwners.has('taxpayer') && getOwnerSpecificIRADistributions(profile, 'taxpayer').includes(dist)) return false;
+      if (coveredOwners.has('spouse') && getOwnerSpecificIRADistributions(profile, 'spouse').includes(dist)) return false;
+      return true;
+    });
+    const fallbackTaxable = fallbackDistributions.reduce((sum, d) => {
+      if (d.taxableAmountNotDetermined) return sum + d.grossDistribution;
+      return sum + (d.taxableAmount ?? d.grossDistribution);
+    }, 0);
+
+    return { gross, taxable: formsTaxable + fallbackTaxable };
   }
 
   if (dists.length === 0) return { gross: 0, taxable: 0 };
@@ -170,8 +189,15 @@ export function calculateTaxReturn(profile: TaxpayerProfile): TaxResult {
   const form8889 = calculateForm8889(profile);
   logSchedule('Form 8889 (HSA)', form8889);
 
-  const form8606 = calculateForm8606(profile);
-  logSchedule('Form 8606 (Nondeductible IRAs)', form8606);
+  const form8606Forms = calculateForm8606Forms(profile);
+  if (form8606Forms.length === 0) {
+    logDetail('Form 8606 (Nondeductible IRAs): none');
+  } else {
+    for (const form8606 of form8606Forms) {
+      const ownerLabel = form8606.owner === 'spouse' ? 'Spouse' : 'Taxpayer';
+      logSchedule(`Form 8606 (${ownerLabel})`, form8606);
+    }
+  }
 
   const form4562 = calculateForm4562(profile);
   logSchedule('Form 4562 (Depreciation)', form4562);
@@ -199,7 +225,7 @@ export function calculateTaxReturn(profile: TaxpayerProfile): TaxResult {
   logSchedule('Schedule H', scheduleH);
 
   // Step 5: IRA/pension
-  const iraDistributions = computeIRADistributions(profile, form8606);
+  const iraDistributions = computeIRADistributions(profile, form8606Forms);
   const pensionAnnuities = computePensionAnnuities(profile);
   if (iraDistributions.gross > 0) {
     logDetail(`Step 5: IRA distributions — gross: ${fmtUSD(iraDistributions.gross)}, taxable: ${fmtUSD(iraDistributions.taxable)}`);
@@ -443,7 +469,7 @@ export function calculateTaxReturn(profile: TaxpayerProfile): TaxResult {
     scheduleSE, schedule1A, form6251, form8863,
     schedule2, schedule3, schedule8812,
     scheduleE, scheduleF, scheduleH, scheduleR, scheduleEI, scheduleJ,
-    form8949, form8606, form8889, form8959, form8960, form6781, form2210, form2441, form4562, form8829, form7206,
+    form8949, ...form8606Forms, form8889, form8959, form8960, form6781, form2210, form2441, form4562, form8829, form7206,
   ].filter(f => f.lineItems.length > 0);
 
   const totalTax = getLine(form1040, '1040.line24');
@@ -489,6 +515,7 @@ export { calculateForm4562 } from './form-4562.js';
 export { calculateForm8829 } from './form-8829.js';
 export { calculateForm7206 } from './form-7206.js';
 export { calculateForm8606 } from './form-8606.js';
+export { calculateForm8606Forms } from './form-8606.js';
 export { calculateEducationCredits } from './education-credits.js';
 export { calculateQBIDeduction } from './qbi-deduction.js';
 export { calculateSocialSecurityBenefits } from './social-security-worksheet.js';

@@ -35,6 +35,28 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 /** Default forms directory: <project-root>/forms */
 const DEFAULT_FORMS_DIR = path.resolve(__dirname, '../../forms');
 
+function buildOutputPath(outputDir: string, templateFile: string, instanceKey?: string): string {
+  if (!instanceKey) {
+    return path.join(outputDir, `filled-${templateFile}`);
+  }
+
+  const parsed = path.parse(templateFile);
+  return path.join(outputDir, `filled-${parsed.name}-${instanceKey}${parsed.ext}`);
+}
+
+function getFormHeaderName(formId: string, formOwner: 'taxpayer' | 'spouse' | undefined, profile: TaxpayerProfile): string {
+  if (formId === 'form8606' && formOwner === 'spouse' && profile.spouse) {
+    return `${profile.spouse.firstName} ${profile.spouse.lastName}`;
+  }
+  if (formId === 'form8606') {
+    return `${profile.taxpayer.firstName} ${profile.taxpayer.lastName}`;
+  }
+
+  return profile.spouse
+    ? `${profile.taxpayer.firstName} ${profile.taxpayer.lastName} & ${profile.spouse.firstName} ${profile.spouse.lastName}`
+    : `${profile.taxpayer.firstName} ${profile.taxpayer.lastName}`;
+}
+
 /** Map from formId to the PDF template filename in forms/ */
 const FORM_TEMPLATES: Record<string, string> = {
   '1040': 'f1040-2025.pdf',
@@ -137,6 +159,67 @@ const NAME_HEADER_FIELDS: Record<string, string> = {
   form8606:     'topmostSubform[0].Page1[0].f1_01[0]',
 };
 
+const FORM_1040_FILING_STATUS_FIELDS: Record<string, string> = {
+  single: 'topmostSubform[0].Page1[0].Checkbox_ReadOrder[0].c1_8[0]',
+  'married-filing-jointly': 'topmostSubform[0].Page1[0].Checkbox_ReadOrder[0].c1_8[1]',
+  'married-filing-separately': 'topmostSubform[0].Page1[0].Checkbox_ReadOrder[0].c1_8[2]',
+  'head-of-household': 'topmostSubform[0].Page1[0].c1_8[0]',
+  'qualifying-surviving-spouse': 'topmostSubform[0].Page1[0].c1_8[1]',
+};
+
+const FORM_1040_DEPENDENT_FIRST_NAME_FIELDS = [
+  'topmostSubform[0].Page1[0].Table_Dependents[0].Row1[0].f1_31[0]',
+  'topmostSubform[0].Page1[0].Table_Dependents[0].Row1[0].f1_32[0]',
+  'topmostSubform[0].Page1[0].Table_Dependents[0].Row1[0].f1_33[0]',
+  'topmostSubform[0].Page1[0].Table_Dependents[0].Row1[0].f1_34[0]',
+];
+
+const FORM_1040_DEPENDENT_LAST_NAME_FIELDS = [
+  'topmostSubform[0].Page1[0].Table_Dependents[0].Row2[0].f1_35[0]',
+  'topmostSubform[0].Page1[0].Table_Dependents[0].Row2[0].f1_36[0]',
+  'topmostSubform[0].Page1[0].Table_Dependents[0].Row2[0].f1_37[0]',
+  'topmostSubform[0].Page1[0].Table_Dependents[0].Row2[0].f1_38[0]',
+];
+
+function applyForm1040ProfileFields(
+  fieldValues: Record<string, string>,
+  profile: TaxpayerProfile,
+): void {
+  const P1 = 'topmostSubform[0].Page1[0]';
+  const tp = profile.taxpayer;
+  const middleInitial = ''; // not tracked in profile
+  fieldValues[`${P1}.f1_14[0]`] = middleInitial
+    ? `${tp.firstName} ${middleInitial}`
+    : tp.firstName;
+  fieldValues[`${P1}.f1_15[0]`] = tp.lastName;
+  // SSN (f1_16) intentionally omitted — user fills in manually
+
+  if (tp.address) {
+    const addr = `${P1}.Address_ReadOrder[0]`;
+    fieldValues[`${addr}.f1_20[0]`] = tp.address.street;
+    fieldValues[`${addr}.f1_22[0]`] = tp.address.city;
+    fieldValues[`${addr}.f1_23[0]`] = tp.address.state;
+    fieldValues[`${addr}.f1_24[0]`] = tp.address.zip;
+  }
+
+  if (profile.spouse) {
+    const sp = profile.spouse;
+    fieldValues[`${P1}.f1_17[0]`] = sp.firstName;
+    fieldValues[`${P1}.f1_18[0]`] = sp.lastName;
+    // Spouse SSN (f1_19) intentionally omitted
+  }
+
+  const filingStatusField = FORM_1040_FILING_STATUS_FIELDS[profile.filingStatus];
+  if (filingStatusField) {
+    fieldValues[filingStatusField] = 'checked';
+  }
+
+  profile.dependents.slice(0, 4).forEach((dependent, index) => {
+    fieldValues[FORM_1040_DEPENDENT_FIRST_NAME_FIELDS[index]] = dependent.firstName;
+    fieldValues[FORM_1040_DEPENDENT_LAST_NAME_FIELDS[index]] = dependent.lastName;
+  });
+}
+
 /**
  * Fills all applicable IRS PDF forms and writes a summary.txt.
  *
@@ -165,7 +248,7 @@ export async function fillAllForms(
     }
 
     const templatePath = path.join(resolvedFormsDir, templateFile);
-    const outputPath = path.join(outputDir, `filled-${templateFile}`);
+    const outputPath = buildOutputPath(outputDir, templateFile, formResult.instanceKey);
 
     try {
       await fs.access(templatePath);
@@ -188,37 +271,13 @@ export async function fillAllForms(
     if (formResult.formId !== '1040' && profile) {
       const nameField = NAME_HEADER_FIELDS[formResult.formId];
       if (nameField) {
-        const tp = profile.taxpayer;
-        const fullName = profile.spouse
-          ? `${tp.firstName} ${tp.lastName} & ${profile.spouse.firstName} ${profile.spouse.lastName}`
-          : `${tp.firstName} ${tp.lastName}`;
-        fieldValues[nameField] = fullName;
+        fieldValues[nameField] = getFormHeaderName(formResult.formId, formResult.owner, profile);
       }
     }
 
     // For the 1040, inject personal info fields from the profile (skip SSN)
     if (formResult.formId === '1040' && profile) {
-      const P1 = 'topmostSubform[0].Page1[0]';
-      const tp = profile.taxpayer;
-      const middleInitial = ''; // not tracked in profile
-      fieldValues[`${P1}.f1_14[0]`] = middleInitial
-        ? `${tp.firstName} ${middleInitial}`
-        : tp.firstName;
-      fieldValues[`${P1}.f1_15[0]`] = tp.lastName;
-      // SSN (f1_16) intentionally omitted — user fills in manually
-      if (tp.address) {
-        const addr = `${P1}.Address_ReadOrder[0]`;
-        fieldValues[`${addr}.f1_20[0]`] = tp.address.street;
-        fieldValues[`${addr}.f1_22[0]`] = tp.address.city;
-        fieldValues[`${addr}.f1_23[0]`] = tp.address.state;
-        fieldValues[`${addr}.f1_24[0]`] = tp.address.zip;
-      }
-      if (profile.spouse) {
-        const sp = profile.spouse;
-        fieldValues[`${P1}.f1_17[0]`] = sp.firstName;
-        fieldValues[`${P1}.f1_18[0]`] = sp.lastName;
-        // Spouse SSN (f1_19) intentionally omitted
-      }
+      applyForm1040ProfileFields(fieldValues, profile);
     }
 
     // Forms that must be included even when the final result is $0, because

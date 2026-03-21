@@ -7,7 +7,7 @@ import { calculateEducationCredits } from '../../src/calculator/education-credit
 import { calculateQBIDeduction } from '../../src/calculator/qbi-deduction.js';
 import { calculateSchedule1A } from '../../src/calculator/schedule-1a.js';
 import { calculateForm6251 } from '../../src/calculator/form-6251.js';
-import { calculateForm8606 } from '../../src/calculator/form-8606.js';
+import { calculateForm8606, calculateForm8606Forms } from '../../src/calculator/form-8606.js';
 
 function makeProfile(overrides: Record<string, any> = {}) {
   return {
@@ -206,9 +206,11 @@ describe('IRA and Pension distributions', () => {
         }],
       },
       form8606: {
-        nondeductibleTraditionalContributions: 7000,
-        priorTraditionalIRABasis: 0,
-        yearEndTraditionalIRAValue: 0,
+        taxpayer: {
+          nondeductibleTraditionalContributions: 7000,
+          priorTraditionalIRABasis: 0,
+          yearEndTraditionalIRAValue: 0,
+        },
       },
     });
 
@@ -239,8 +241,10 @@ describe('IRA and Pension distributions', () => {
         }],
       },
       form8606: {
-        priorTraditionalIRABasis: 2000,
-        yearEndTraditionalIRAValue: 0,
+        taxpayer: {
+          priorTraditionalIRABasis: 2000,
+          yearEndTraditionalIRAValue: 0,
+        },
       },
     });
 
@@ -251,6 +255,102 @@ describe('IRA and Pension distributions', () => {
     const form1040 = result.forms.find(f => f.formId === '1040')!;
     expect(form1040.lineItems.find(l => l.line === '1040.line4a')?.value).toBe(10000);
     expect(form1040.lineItems.find(l => l.line === '1040.line4b')?.value).toBe(8000);
+  });
+
+  it('creates separate Form 8606 instances for taxpayer and spouse on a joint return', () => {
+    const profile = makeProfile({
+      filingStatus: 'married-filing-jointly',
+      spouse: { firstName: 'John', lastName: 'Doe', ssn: '987-65-4321', dateOfBirth: '1991-02-02', address: { street: '123 Main', city: 'Anytown', state: 'CA', zip: '90210' } },
+      income: {
+        wages: [],
+        interest: [],
+        dividends: [],
+        selfEmployment: [],
+        capitalGains: [],
+        otherIncome: [],
+        iraDistributions: [
+          {
+            payerName: 'Taxpayer IRA',
+            recipientName: 'Jane Doe',
+            grossDistribution: 7000,
+            taxableAmountNotDetermined: true,
+            isIRA: true,
+            iraType: 'traditional',
+            convertedToRoth: true,
+          },
+          {
+            payerName: 'Spouse IRA',
+            recipientName: 'John Doe',
+            grossDistribution: 5000,
+            taxableAmountNotDetermined: true,
+            isIRA: true,
+            iraType: 'traditional',
+            convertedToRoth: true,
+          },
+        ],
+      },
+      form8606: {
+        taxpayer: {
+          nondeductibleTraditionalContributions: 7000,
+          yearEndTraditionalIRAValue: 0,
+        },
+        spouse: {
+          nondeductibleTraditionalContributions: 5000,
+          yearEndTraditionalIRAValue: 0,
+        },
+      },
+    });
+
+    const forms = calculateForm8606Forms(profile);
+    expect(forms).toHaveLength(2);
+    expect(forms.map(f => f.instanceKey)).toEqual(['taxpayer', 'spouse']);
+    expect(forms.find(f => f.owner === 'taxpayer')?.lineItems.find(l => l.line === 'form8606.line16')?.value).toBe(7000);
+    expect(forms.find(f => f.owner === 'spouse')?.lineItems.find(l => l.line === 'form8606.line16')?.value).toBe(5000);
+  });
+
+  it('still includes plain taxable IRA distributions for the spouse when only the taxpayer needs Form 8606', () => {
+    const profile = makeProfile({
+      filingStatus: 'married-filing-jointly',
+      spouse: { firstName: 'John', lastName: 'Doe', ssn: '987-65-4321', dateOfBirth: '1991-02-02', address: { street: '123 Main', city: 'Anytown', state: 'CA', zip: '90210' } },
+      income: {
+        wages: [],
+        interest: [],
+        dividends: [],
+        selfEmployment: [],
+        capitalGains: [],
+        otherIncome: [],
+        iraDistributions: [
+          {
+            payerName: 'Taxpayer IRA',
+            recipientName: 'Jane Doe',
+            grossDistribution: 7000,
+            taxableAmountNotDetermined: true,
+            isIRA: true,
+            iraType: 'traditional',
+            convertedToRoth: true,
+          },
+          {
+            payerName: 'Spouse IRA',
+            recipientName: 'John Doe',
+            grossDistribution: 5000,
+            taxableAmount: 5000,
+            isIRA: true,
+            iraType: 'traditional',
+          },
+        ],
+      },
+      form8606: {
+        taxpayer: {
+          nondeductibleTraditionalContributions: 7000,
+          yearEndTraditionalIRAValue: 0,
+        },
+      },
+    });
+
+    const result = calculateTaxReturn(profile);
+    const form1040 = result.forms.find(f => f.formId === '1040')!;
+    expect(form1040.lineItems.find(l => l.line === '1040.line4a')?.value).toBe(12000);
+    expect(form1040.lineItems.find(l => l.line === '1040.line4b')?.value).toBe(5000);
   });
 });
 

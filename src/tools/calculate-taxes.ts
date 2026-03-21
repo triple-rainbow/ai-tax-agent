@@ -38,6 +38,17 @@ function normalizeFilingStatus(raw: string | undefined): FilingStatus {
   return FILING_STATUS_MAP[key] ?? 'single';
 }
 
+function normalizeForm8606(raw: Record<string, any> | undefined) {
+  if (!raw) return undefined;
+  if ('taxpayer' in raw || 'spouse' in raw) {
+    return {
+      taxpayer: raw.taxpayer,
+      spouse: raw.spouse,
+    };
+  }
+  return { taxpayer: raw };
+}
+
 /**
  * Normalize an LLM-provided profile object into the TaxpayerProfile shape
  * expected by the calculator. The LLM may use ad-hoc key names (e.g. "w2s"
@@ -124,7 +135,7 @@ export function normalizeProfile(raw: Record<string, any>): TaxpayerProfile {
     estimatedPayments,
     educationExpenses: raw.educationExpenses,
     schedule1A: raw.schedule1A,
-    form8606: raw.form8606,
+    form8606: normalizeForm8606(raw.form8606),
   } as TaxpayerProfile;
 }
 
@@ -176,7 +187,8 @@ export function buildFilingStatus(result: TaxResult): FilingFormStatus {
   const schedules: Record<string, LineStatus[]> = {};
   for (const form of result.forms) {
     if (form.formId !== '1040') {
-      schedules[form.formId] = form.lineItems.map(li => ({
+      const scheduleKey = form.instanceKey ? `${form.formId}:${form.instanceKey}` : form.formId;
+      schedules[scheduleKey] = form.lineItems.map(li => ({
         line: li.line,
         label: li.label,
         status: 'filled' as const,

@@ -183,7 +183,17 @@ export function mergeProfileData(
       return updated;
     case '8606':
     case 'form8606':
-      updated.form8606 = data as any;
+      if ((data as any)?.taxpayer || (data as any)?.spouse) {
+        updated.form8606 = {
+          taxpayer: (data as any).taxpayer ?? updated.form8606?.taxpayer,
+          spouse: (data as any).spouse ?? updated.form8606?.spouse,
+        } as any;
+      } else {
+        updated.form8606 = {
+          ...(updated.form8606 ?? {}),
+          taxpayer: data,
+        } as any;
+      }
       return updated;
     case '1040-ES': {
       // Model sends individual { quarter, paymentAmount } or an array of them.

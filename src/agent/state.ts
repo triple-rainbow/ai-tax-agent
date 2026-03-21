@@ -22,6 +22,12 @@ export function mergeProfiles(
   next: Partial<TaxpayerProfile>,
 ): Partial<TaxpayerProfile> {
   const merged = { ...prev, ...next };
+  if (prev.form8606 || next.form8606) {
+    merged.form8606 = {
+      ...(prev.form8606 ?? {}),
+      ...(next.form8606 ?? {}),
+    };
+  }
   if (prev.income && next.income) {
     const p = prev.income;
     const n = next.income;

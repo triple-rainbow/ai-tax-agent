@@ -22,6 +22,16 @@ export async function fillPdf(
     try {
       const field = form.getTextField(fieldName);
       field.setText(value);
+      continue;
+    } catch {}
+
+    try {
+      const field = form.getCheckBox(fieldName);
+      if (shouldCheck(value)) {
+        field.check();
+      } else {
+        field.uncheck();
+      }
     } catch {
       console.warn(`PDF field not found: ${fieldName}`);
     }
@@ -29,4 +39,18 @@ export async function fillPdf(
 
   const pdfBytes = await pdfDoc.save();
   await fs.writeFile(outputPath, pdfBytes);
+}
+
+function shouldCheck(value: string): boolean {
+  switch (value.trim().toLowerCase()) {
+    case '1':
+    case 'true':
+    case 'yes':
+    case 'on':
+    case 'checked':
+    case 'x':
+      return true;
+    default:
+      return false;
+  }
 }

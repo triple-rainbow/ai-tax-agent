@@ -18,7 +18,7 @@ import {
   DepreciationDataSchema,
   HomeOfficeDataSchema,
   SEHealthInsuranceDataSchema,
-  Form8606DataSchema,
+  Form8606ProfileSchema,
 } from './tax-documents.js';
 
 // --- Address ---
@@ -189,7 +189,7 @@ export const TaxpayerProfileSchema = z.object({
   depreciation: DepreciationDataSchema.optional(),
   homeOffice: HomeOfficeDataSchema.optional(),
   seHealthInsurance: SEHealthInsuranceDataSchema.optional(),
-  form8606: Form8606DataSchema.optional(),
+  form8606: Form8606ProfileSchema.optional(),
 });
 
 export type TaxpayerProfile = z.infer<typeof TaxpayerProfileSchema>;

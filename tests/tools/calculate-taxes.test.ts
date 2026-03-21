@@ -107,8 +107,8 @@ describe('normalizeProfile', () => {
       },
     });
 
-    expect(profile.form8606?.nondeductibleTraditionalContributions).toBe(7000);
-    expect(profile.form8606?.priorTraditionalIRABasis).toBe(12000);
+    expect(profile.form8606?.taxpayer?.nondeductibleTraditionalContributions).toBe(7000);
+    expect(profile.form8606?.taxpayer?.priorTraditionalIRABasis).toBe(12000);
   });
 
   it('does not crash when income is completely missing', () => {

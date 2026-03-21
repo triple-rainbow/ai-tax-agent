@@ -102,6 +102,7 @@ export type CapitalGainsData = z.infer<typeof CapitalGainsDataSchema>;
 
 export const Distribution1099RDataSchema = z.object({
   payerName: z.string(),
+  recipientName: z.string().optional(),
   grossDistribution: z.number(),        // Box 1
   taxableAmount: z.number().optional(),  // Box 2a (if determined)
   taxableAmountNotDetermined: z.boolean().optional(), // Box 2b
@@ -109,6 +110,7 @@ export const Distribution1099RDataSchema = z.object({
   isIRA: z.boolean().optional(),         // true for IRA, false for pension/annuity
   iraType: z.enum(['traditional', 'roth']).optional(), // When known, identify the IRA subtype
   convertedToRoth: z.boolean().optional(), // True if this IRA distribution was converted to a Roth IRA
+  recipient: z.enum(['taxpayer', 'spouse']).optional(), // Use when the filer explicitly identifies which spouse owns the IRA
   employeeContributions: z.number().optional(), // Cost basis for simplified method
   federalWithheld: z.number().optional(),
   rawBoxes: z.object({}).catchall(z.string()).optional(),
@@ -413,3 +415,10 @@ export const Form8606DataSchema = z.object({
 });
 
 export type Form8606Data = z.infer<typeof Form8606DataSchema>;
+
+export const Form8606ProfileSchema = z.object({
+  taxpayer: Form8606DataSchema.optional(),
+  spouse: Form8606DataSchema.optional(),
+});
+
+export type Form8606Profile = z.infer<typeof Form8606ProfileSchema>;

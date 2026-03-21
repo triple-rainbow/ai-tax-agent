@@ -307,6 +307,7 @@ describe('addMiscDataTool', () => {
 describe('addForm8606DataTool', () => {
   it('stores form 8606 data on the profile', async () => {
     const result = await addForm8606DataTool.invoke({
+      person: 'spouse',
       data: {
         nondeductibleTraditionalContributions: 7000,
         priorTraditionalIRABasis: 6500,
@@ -314,9 +315,10 @@ describe('addForm8606DataTool', () => {
       },
     }, fakeConfig);
     const { taxpayerProfile, message } = extractCommand(result);
-    expect(taxpayerProfile.form8606.nondeductibleTraditionalContributions).toBe(7000);
-    expect(taxpayerProfile.form8606.priorTraditionalIRABasis).toBe(6500);
+    expect(taxpayerProfile.form8606.spouse.nondeductibleTraditionalContributions).toBe(7000);
+    expect(taxpayerProfile.form8606.spouse.priorTraditionalIRABasis).toBe(6500);
     expect(message).toContain('Form 8606');
+    expect(message).toContain('spouse');
   });
 });
 

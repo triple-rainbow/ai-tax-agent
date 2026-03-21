@@ -3,6 +3,47 @@ import type { TaxpayerProfile } from '../models/taxpayer-profile.js';
 import type { FormResult } from '../models/tax-result.js';
 import { lineItem } from './utils.js';
 
+export type Form8606Owner = 'taxpayer' | 'spouse';
+
+function normalizeName(value: string | undefined): string {
+  return (value ?? '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+export function resolveDistributionOwner(
+  distribution: Distribution1099RData,
+  profile: TaxpayerProfile,
+): Form8606Owner | 'unknown' {
+  if (distribution.recipient) return distribution.recipient;
+  if (!profile.spouse) return 'taxpayer';
+
+  const recipientName = normalizeName(distribution.recipientName);
+  if (!recipientName) return 'unknown';
+
+  const taxpayerName = normalizeName(`${profile.taxpayer.firstName} ${profile.taxpayer.lastName}`);
+  const spouseName = normalizeName(`${profile.spouse.firstName} ${profile.spouse.lastName}`);
+
+  if (recipientName === taxpayerName) return 'taxpayer';
+  if (recipientName === spouseName) return 'spouse';
+  return 'unknown';
+}
+
+export function getOwnerSpecificIRADistributions(
+  profile: TaxpayerProfile,
+  owner: Form8606Owner,
+): Distribution1099RData[] {
+  const distributions = profile.income.iraDistributions ?? [];
+  if (!profile.spouse) return distributions;
+
+  const exactMatches = distributions.filter(d => resolveDistributionOwner(d, profile) === owner);
+  if (exactMatches.length > 0) return exactMatches;
+
+  // Backward-compatible fallback for older runs where owner data was never captured.
+  return owner === 'taxpayer' ? distributions : [];
+}
+
 function sumTraditionalIRADistributions(distributions: Distribution1099RData[]): number {
   return distributions
     .filter(d => d.iraType !== 'roth' && !d.convertedToRoth)
@@ -21,30 +62,23 @@ function sumRothIRADistributions(distributions: Distribution1099RData[]): number
     .reduce((sum, d) => sum + d.grossDistribution, 0);
 }
 
-function hasForm8606Activity(data: Form8606Data | undefined, iraDistributions: Distribution1099RData[]): boolean {
+function hasForm8606Activity(
+  data: Form8606Data | undefined,
+  iraDistributions: Distribution1099RData[],
+): boolean {
   if (data && Object.values(data).some(value => typeof value === 'number' && value !== 0)) {
     return true;
   }
   return iraDistributions.some(d => d.convertedToRoth || d.iraType === 'roth');
 }
 
-/**
- * Form 8606: Nondeductible IRAs
- *
- * This implementation covers the core line flow for the most common cases:
- * nondeductible traditional IRA basis, pro-rata taxation of traditional IRA
- * distributions and Roth conversions, and taxable Roth IRA distributions.
- *
- * Disaster-distribution worksheets and special repayment worksheets are not
- * separately modeled; optional data fields allow line 15b/25b amounts to be
- * provided directly when needed.
- */
-export function calculateForm8606(profile: TaxpayerProfile): FormResult {
-  const data = profile.form8606;
-  const iraDistributions = profile.income.iraDistributions ?? [];
-
+function calculateSingleForm8606(
+  data: Form8606Data | undefined,
+  owner: Form8606Owner,
+  iraDistributions: Distribution1099RData[],
+): FormResult {
   if (!hasForm8606Activity(data, iraDistributions)) {
-    return { formId: 'form8606', lineItems: [] };
+    return { formId: 'form8606', owner, instanceKey: owner, lineItems: [] };
   }
 
   const items = [];
@@ -122,5 +156,25 @@ export function calculateForm8606(profile: TaxpayerProfile): FormResult {
     items.push(lineItem('form8606.line25c', line25c, 'Taxable Roth IRA distributions'));
   }
 
-  return { formId: 'form8606', lineItems: items };
+  return { formId: 'form8606', owner, instanceKey: owner, lineItems: items };
+}
+
+export function calculateForm8606(profile: TaxpayerProfile, owner: Form8606Owner = 'taxpayer'): FormResult {
+  const data = profile.form8606?.[owner];
+  const iraDistributions = getOwnerSpecificIRADistributions(profile, owner);
+  return calculateSingleForm8606(data, owner, iraDistributions);
+}
+
+export function calculateForm8606Forms(profile: TaxpayerProfile): FormResult[] {
+  const taxpayerForm = calculateForm8606(profile, 'taxpayer');
+  const forms = taxpayerForm.lineItems.length > 0 ? [taxpayerForm] : [];
+
+  if (profile.spouse) {
+    const spouseForm = calculateForm8606(profile, 'spouse');
+    if (spouseForm.lineItems.length > 0) {
+      forms.push(spouseForm);
+    }
+  }
+
+  return forms;
 }

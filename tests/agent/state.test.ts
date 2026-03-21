@@ -170,4 +170,16 @@ describe('mergeProfiles', () => {
     expect(result.taxYear).toBe(2025);
     expect(result.income!.wages).toHaveLength(2);
   });
+
+  it('merges taxpayer and spouse Form 8606 data without overwriting the other person', () => {
+    const prev: Partial<TaxpayerProfile> = {
+      form8606: { taxpayer: { nondeductibleTraditionalContributions: 7000 } },
+    };
+    const next: Partial<TaxpayerProfile> = {
+      form8606: { spouse: { nondeductibleTraditionalContributions: 5000 } },
+    };
+    const result = mergeProfiles(prev, next);
+    expect(result.form8606?.taxpayer?.nondeductibleTraditionalContributions).toBe(7000);
+    expect(result.form8606?.spouse?.nondeductibleTraditionalContributions).toBe(5000);
+  });
 });

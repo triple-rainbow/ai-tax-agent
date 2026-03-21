@@ -295,4 +295,170 @@ describe('fillAllForms', () => {
     expect(form.getTextField('topmostSubform[0].Page1[0].f1_10[0]').getText()).toBeUndefined();
     expect(form.getTextField('topmostSubform[0].Page1[0].f1_11[0]').getText()).toBeUndefined();
   });
+
+  it('fills the 2025 Form 1040 filing status checkbox and dependent names', async () => {
+    const result: TaxResult = {
+      forms: [
+        {
+          formId: '1040',
+          lineItems: [
+            { line: '1040.line1a', value: 75000, label: 'Wages' },
+            { line: '1040.line9', value: 75000, label: 'Total income' },
+            { line: '1040.line24', value: 8000, label: 'Total tax' },
+          ],
+        },
+      ],
+      totalTax: 8000,
+      totalWithheld: 10000,
+      totalRefundOrOwed: 2000,
+      summary: 'Test',
+    };
+
+    const profile: TaxpayerProfile = {
+      taxYear: 2025,
+      filingStatus: 'married-filing-jointly',
+      taxpayer: {
+        firstName: 'Jane',
+        lastName: 'Doe',
+        ssn: '123-45-6789',
+        dateOfBirth: '1990-01-01',
+        address: { street: '123 Main St', city: 'Springfield', state: 'IL', zip: '62701' },
+      },
+      spouse: {
+        firstName: 'John',
+        lastName: 'Doe',
+        ssn: '987-65-4321',
+        dateOfBirth: '1991-02-02',
+        address: { street: '123 Main St', city: 'Springfield', state: 'IL', zip: '62701' },
+      },
+      dependents: [
+        {
+          firstName: 'Alice',
+          lastName: 'Doe',
+          ssn: '111-11-1111',
+          dateOfBirth: '2015-06-01',
+          relationship: 'daughter',
+          hasRequiredSSN: true,
+        },
+        {
+          firstName: 'Bob',
+          lastName: 'Doe',
+          ssn: '222-22-2222',
+          dateOfBirth: '2017-08-15',
+          relationship: 'son',
+          hasRequiredSSN: true,
+        },
+      ],
+      income: {
+        wages: [],
+        interest: [],
+        dividends: [],
+        selfEmployment: [],
+        capitalGains: [],
+        otherIncome: [],
+      },
+      deductions: { strategy: 'standard' },
+    };
+
+    const formsDir = path.resolve(process.cwd(), 'forms');
+    const { files } = await fillAllForms(result, tmpDir, formsDir, profile.filingStatus, profile);
+    const filledPath = files.find((file) => file.endsWith('filled-f1040-2025.pdf'));
+
+    expect(filledPath).toBeDefined();
+
+    const pdfBytes = await fs.readFile(filledPath!);
+    const pdfDoc = await PDFDocument.load(pdfBytes);
+    const form = pdfDoc.getForm();
+
+    expect(form.getCheckBox('topmostSubform[0].Page1[0].Checkbox_ReadOrder[0].c1_8[1]').isChecked()).toBe(true);
+    expect(form.getCheckBox('topmostSubform[0].Page1[0].Checkbox_ReadOrder[0].c1_8[0]').isChecked()).toBe(false);
+    expect(form.getCheckBox('topmostSubform[0].Page1[0].c1_8[0]').isChecked()).toBe(false);
+
+    expect(form.getTextField('topmostSubform[0].Page1[0].Table_Dependents[0].Row1[0].f1_31[0]').getText()).toBe('Alice');
+    expect(form.getTextField('topmostSubform[0].Page1[0].Table_Dependents[0].Row2[0].f1_35[0]').getText()).toBe('Doe');
+    expect(form.getTextField('topmostSubform[0].Page1[0].Table_Dependents[0].Row1[0].f1_32[0]').getText()).toBe('Bob');
+    expect(form.getTextField('topmostSubform[0].Page1[0].Table_Dependents[0].Row2[0].f1_36[0]').getText()).toBe('Doe');
+    expect(form.getTextField('topmostSubform[0].Page1[0].Table_Dependents[0].Row1[0].f1_33[0]').getText()).toBeUndefined();
+    expect(form.getTextField('topmostSubform[0].Page1[0].Table_Dependents[0].Row2[0].f1_37[0]').getText()).toBeUndefined();
+  });
+
+  it('writes separate Form 8606 PDFs for taxpayer and spouse on a joint return', async () => {
+    const result: TaxResult = {
+      forms: [
+        {
+          formId: 'form8606',
+          owner: 'taxpayer',
+          instanceKey: 'taxpayer',
+          lineItems: [
+            { line: 'form8606.line1', value: 7000, label: 'Nondeductible traditional IRA contributions' },
+            { line: 'form8606.line2', value: 0, label: 'Basis' },
+            { line: 'form8606.line3', value: 7000, label: 'Add lines 1 and 2' },
+            { line: 'form8606.line14', value: 7000, label: 'Basis in traditional IRAs for future years' },
+          ],
+        },
+        {
+          formId: 'form8606',
+          owner: 'spouse',
+          instanceKey: 'spouse',
+          lineItems: [
+            { line: 'form8606.line1', value: 5000, label: 'Nondeductible traditional IRA contributions' },
+            { line: 'form8606.line2', value: 0, label: 'Basis' },
+            { line: 'form8606.line3', value: 5000, label: 'Add lines 1 and 2' },
+            { line: 'form8606.line14', value: 5000, label: 'Basis in traditional IRAs for future years' },
+          ],
+        },
+      ],
+      totalTax: 0,
+      totalWithheld: 0,
+      totalRefundOrOwed: 0,
+      summary: 'Test',
+    };
+
+    const profile: TaxpayerProfile = {
+      taxYear: 2025,
+      filingStatus: 'married-filing-jointly',
+      taxpayer: {
+        firstName: 'Jane',
+        lastName: 'Doe',
+        ssn: '123-45-6789',
+        dateOfBirth: '1990-01-01',
+        address: { street: '123 Main St', city: 'Springfield', state: 'IL', zip: '62701' },
+      },
+      spouse: {
+        firstName: 'John',
+        lastName: 'Doe',
+        ssn: '987-65-4321',
+        dateOfBirth: '1991-02-02',
+        address: { street: '123 Main St', city: 'Springfield', state: 'IL', zip: '62701' },
+      },
+      dependents: [],
+      income: {
+        wages: [],
+        interest: [],
+        dividends: [],
+        selfEmployment: [],
+        capitalGains: [],
+        otherIncome: [],
+      },
+      deductions: { strategy: 'standard' },
+      form8606: {
+        taxpayer: { nondeductibleTraditionalContributions: 7000 },
+        spouse: { nondeductibleTraditionalContributions: 5000 },
+      },
+    };
+
+    const formsDir = path.resolve(process.cwd(), 'forms');
+    const { files } = await fillAllForms(result, tmpDir, formsDir, profile.filingStatus, profile);
+    const taxpayerPdf = files.find((file) => file.endsWith('filled-f8606-2025-taxpayer.pdf'));
+    const spousePdf = files.find((file) => file.endsWith('filled-f8606-2025-spouse.pdf'));
+
+    expect(taxpayerPdf).toBeDefined();
+    expect(spousePdf).toBeDefined();
+
+    const taxpayerDoc = await PDFDocument.load(await fs.readFile(taxpayerPdf!));
+    const spouseDoc = await PDFDocument.load(await fs.readFile(spousePdf!));
+
+    expect(taxpayerDoc.getForm().getTextField('topmostSubform[0].Page1[0].f1_01[0]').getText()).toBe('Jane Doe');
+    expect(spouseDoc.getForm().getTextField('topmostSubform[0].Page1[0].f1_01[0]').getText()).toBe('John Doe');
+  });
 });
