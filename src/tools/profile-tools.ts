@@ -529,11 +529,15 @@ export const addSEHealthInsuranceTool = tool(
 export const addForm8606DataTool = tool(
   async ({ person = 'taxpayer', data }, config: RunnableConfig) => {
     const profile = getProfile();
+    const existingPersonData = profile.form8606?.[person] ?? {};
     const updated = {
       ...profile,
       form8606: {
         ...(profile.form8606 ?? {}),
-        [person]: data,
+        [person]: {
+          ...existingPersonData,
+          ...data,
+        },
       },
     };
     const parts: string[] = [];

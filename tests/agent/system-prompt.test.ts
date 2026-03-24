@@ -52,4 +52,10 @@ describe('buildSystemPrompt', () => {
     expect(p).toContain('APPROVE PDF FILL');
     expect(p).toContain('Do NOT fill PDFs until you have shown a final summary');
   });
+
+  it('tells the agent not to batch calculateTaxes with profile-mutating tools', () => {
+    const p = buildSystemPrompt('/workspace');
+    expect(p).toContain('Do not call `calculateTaxes` or `validateProfile` in the same assistant turn as any profile-mutating tool call');
+    expect(p).toContain('First save data, wait for tool results, then call review/calculation tools in a later turn');
+  });
 });

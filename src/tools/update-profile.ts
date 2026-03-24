@@ -185,13 +185,17 @@ export function mergeProfileData(
     case 'form8606':
       if ((data as any)?.taxpayer || (data as any)?.spouse) {
         updated.form8606 = {
-          taxpayer: (data as any).taxpayer ?? updated.form8606?.taxpayer,
-          spouse: (data as any).spouse ?? updated.form8606?.spouse,
+          taxpayer: (data as any).taxpayer
+            ? { ...(updated.form8606?.taxpayer ?? {}), ...(data as any).taxpayer }
+            : updated.form8606?.taxpayer,
+          spouse: (data as any).spouse
+            ? { ...(updated.form8606?.spouse ?? {}), ...(data as any).spouse }
+            : updated.form8606?.spouse,
         } as any;
       } else {
         updated.form8606 = {
           ...(updated.form8606 ?? {}),
-          taxpayer: data,
+          taxpayer: { ...(updated.form8606?.taxpayer ?? {}), ...data },
         } as any;
       }
       return updated;

@@ -22,6 +22,26 @@ export function mergeProfiles(
   next: Partial<TaxpayerProfile>,
 ): Partial<TaxpayerProfile> {
   const merged = { ...prev, ...next };
+  if (prev.taxpayer || next.taxpayer) {
+    merged.taxpayer = {
+      ...(prev.taxpayer ?? {}),
+      ...(next.taxpayer ?? {}),
+      address: {
+        ...(prev.taxpayer?.address ?? {}),
+        ...(next.taxpayer?.address ?? {}),
+      },
+    } as TaxpayerProfile['taxpayer'];
+  }
+  if (prev.spouse || next.spouse) {
+    merged.spouse = {
+      ...(prev.spouse ?? {}),
+      ...(next.spouse ?? {}),
+      address: {
+        ...(prev.spouse?.address ?? {}),
+        ...(next.spouse?.address ?? {}),
+      },
+    } as TaxpayerProfile['spouse'];
+  }
   if (prev.deductions || next.deductions) {
     if (prev.deductions?.strategy === 'itemized' || next.deductions?.strategy === 'itemized') {
       const prevItemized = prev.deductions?.strategy === 'itemized' ? prev.deductions.itemized : {};
@@ -51,10 +71,25 @@ export function mergeProfiles(
       ...(next.schedule1A ?? {}),
     };
   }
+  if (prev.estimatedPayments || next.estimatedPayments) {
+    merged.estimatedPayments = {
+      ...(prev.estimatedPayments ?? {}),
+      ...(next.estimatedPayments ?? {}),
+    };
+  }
   if (prev.form8606 || next.form8606) {
+    const taxpayer = {
+      ...(prev.form8606?.taxpayer ?? {}),
+      ...(next.form8606?.taxpayer ?? {}),
+    };
+    const spouse = {
+      ...(prev.form8606?.spouse ?? {}),
+      ...(next.form8606?.spouse ?? {}),
+    };
+
     merged.form8606 = {
-      ...(prev.form8606 ?? {}),
-      ...(next.form8606 ?? {}),
+      ...(Object.keys(taxpayer).length > 0 ? { taxpayer } : {}),
+      ...(Object.keys(spouse).length > 0 ? { spouse } : {}),
     };
   }
   if (prev.income && next.income) {

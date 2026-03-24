@@ -336,6 +336,70 @@ describe('mergeProfileData — deductions normalization', () => {
 });
 
 // ---------------------------------------------------------------------------
+// mergeProfileData — Form 8606 normalization
+// ---------------------------------------------------------------------------
+
+describe('mergeProfileData — Form 8606 normalization', () => {
+  it('deep-merges nested taxpayer and spouse Form 8606 records', () => {
+    const profile: Partial<TaxpayerProfile> = {
+      form8606: {
+        taxpayer: {
+          priorTraditionalIRABasis: 0,
+          traditionalToRothConversions: 6997.92,
+        },
+      },
+    };
+
+    const result = mergeProfileData(profile, 'form8606', {
+      taxpayer: {
+        nondeductibleTraditionalContributions: 7000,
+        yearEndTraditionalIRAValue: 0,
+      },
+      spouse: {
+        nondeductibleTraditionalContributions: 7000,
+        priorTraditionalIRABasis: 0,
+      },
+    });
+
+    expect(result.form8606?.taxpayer).toEqual({
+      nondeductibleTraditionalContributions: 7000,
+      priorTraditionalIRABasis: 0,
+      yearEndTraditionalIRAValue: 0,
+      traditionalToRothConversions: 6997.92,
+    });
+    expect(result.form8606?.spouse).toEqual({
+      nondeductibleTraditionalContributions: 7000,
+      priorTraditionalIRABasis: 0,
+    });
+  });
+
+  it('merges flat taxpayer Form 8606 updates with existing taxpayer data', () => {
+    const profile: Partial<TaxpayerProfile> = {
+      form8606: {
+        taxpayer: {
+          priorTraditionalIRABasis: 0,
+          traditionalIRADistributions: 6997.92,
+          traditionalToRothConversions: 6997.92,
+        },
+      },
+    };
+
+    const result = mergeProfileData(profile, 'form8606', {
+      nondeductibleTraditionalContributions: 7000,
+      yearEndTraditionalIRAValue: 0,
+    });
+
+    expect(result.form8606?.taxpayer).toEqual({
+      nondeductibleTraditionalContributions: 7000,
+      priorTraditionalIRABasis: 0,
+      yearEndTraditionalIRAValue: 0,
+      traditionalIRADistributions: 6997.92,
+      traditionalToRothConversions: 6997.92,
+    });
+  });
+});
+
+// ---------------------------------------------------------------------------
 // mergeProfileData — 1040-ES normalization
 // ---------------------------------------------------------------------------
 

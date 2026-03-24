@@ -192,6 +192,54 @@ describe('mergeProfiles', () => {
     expect(result.income!.wages).toHaveLength(2);
   });
 
+  it('deep-merges taxpayer info without dropping sibling fields', () => {
+    const prev: Partial<TaxpayerProfile> = {
+      taxpayer: {
+        firstName: 'Jiaxin',
+        lastName: 'Zhang',
+        dateOfBirth: '1989-11-18',
+        address: { street: '194 Athena Ct', city: 'Mountain View', state: 'CA', zip: '94043' },
+        isOver65: false,
+      },
+    };
+    const next: Partial<TaxpayerProfile> = {
+      taxpayer: {
+        firstName: 'Jiaxin',
+        lastName: 'Zhang',
+        dateOfBirth: '1989-11-18',
+        address: { street: '194 Athena Court', city: 'Mountain View', state: 'CA', zip: '94043' },
+        isBlind: false,
+      },
+    };
+
+    const result = mergeProfiles(prev, next);
+    expect(result.taxpayer).toEqual({
+      firstName: 'Jiaxin',
+      lastName: 'Zhang',
+      dateOfBirth: '1989-11-18',
+      address: { street: '194 Athena Court', city: 'Mountain View', state: 'CA', zip: '94043' },
+      isOver65: false,
+      isBlind: false,
+    });
+  });
+
+  it('merges estimated payment quarters without overwriting earlier entries', () => {
+    const prev: Partial<TaxpayerProfile> = {
+      estimatedPayments: { q1: 29000, q2: 29000 },
+    };
+    const next: Partial<TaxpayerProfile> = {
+      estimatedPayments: { q3: 38000, priorYearOverpayment: 1500 },
+    };
+
+    const result = mergeProfiles(prev, next);
+    expect(result.estimatedPayments).toEqual({
+      q1: 29000,
+      q2: 29000,
+      q3: 38000,
+      priorYearOverpayment: 1500,
+    });
+  });
+
   it('merges taxpayer and spouse Form 8606 data without overwriting the other person', () => {
     const prev: Partial<TaxpayerProfile> = {
       form8606: { taxpayer: { nondeductibleTraditionalContributions: 7000 } },
@@ -202,6 +250,58 @@ describe('mergeProfiles', () => {
     const result = mergeProfiles(prev, next);
     expect(result.form8606?.taxpayer?.nondeductibleTraditionalContributions).toBe(7000);
     expect(result.form8606?.spouse?.nondeductibleTraditionalContributions).toBe(5000);
+  });
+
+  it('deep-merges parallel Form 8606 updates that each started from the same stale base state', () => {
+    const prev: Partial<TaxpayerProfile> = {
+      form8606: {
+        taxpayer: {
+          nondeductibleTraditionalContributions: 7000,
+          priorTraditionalIRABasis: 0,
+          yearEndTraditionalIRAValue: 0,
+          traditionalIRADistributions: 6997.92,
+          traditionalToRothConversions: 6997.92,
+        },
+        spouse: {
+          priorTraditionalIRABasis: 0,
+          traditionalIRADistributions: 7000,
+          traditionalToRothConversions: 7000,
+        },
+      },
+    };
+    const next: Partial<TaxpayerProfile> = {
+      form8606: {
+        taxpayer: {
+          priorTraditionalIRABasis: 0,
+          traditionalIRADistributions: 6997.92,
+          traditionalToRothConversions: 6997.92,
+        },
+        spouse: {
+          nondeductibleTraditionalContributions: 7000,
+          priorTraditionalIRABasis: 0,
+          yearEndTraditionalIRAValue: 0,
+          traditionalIRADistributions: 7000,
+          traditionalToRothConversions: 7000,
+        },
+      },
+    };
+
+    const result = mergeProfiles(prev, next);
+
+    expect(result.form8606?.taxpayer).toEqual({
+      nondeductibleTraditionalContributions: 7000,
+      priorTraditionalIRABasis: 0,
+      yearEndTraditionalIRAValue: 0,
+      traditionalIRADistributions: 6997.92,
+      traditionalToRothConversions: 6997.92,
+    });
+    expect(result.form8606?.spouse).toEqual({
+      nondeductibleTraditionalContributions: 7000,
+      priorTraditionalIRABasis: 0,
+      yearEndTraditionalIRAValue: 0,
+      traditionalIRADistributions: 7000,
+      traditionalToRothConversions: 7000,
+    });
   });
 
   it('merges adjustments without overwriting sibling fields', () => {

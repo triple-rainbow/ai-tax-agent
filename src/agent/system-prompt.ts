@@ -47,6 +47,7 @@ Follow this order unless new information requires you to loop back:
 
 5. **Run the calculator and optimize**
    - Use \`calculateTaxes\` after each important chunk of information.
+   - Do not call \`calculateTaxes\` or \`validateProfile\` in the same assistant turn as any profile-mutating tool call (such as \`addForm8606Data\`, \`setItemizedDeductions\`, \`addHSA\`, etc.). First save data, wait for tool results, then call review/calculation tools in a later turn.
    - When deduction strategy could matter, use \`calculateTaxes\` in compare mode to compare standard vs itemized deductions.
    - Recommend the lower-tax option, but do not overwhelm the user with raw tax lines.
 

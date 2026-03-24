@@ -358,6 +358,37 @@ describe('addForm8606DataTool', () => {
     expect(message).toContain('Form 8606');
     expect(message).toContain('spouse');
   });
+
+  it('merges new data into the existing person-specific Form 8606 record', async () => {
+    mockGetCurrentTaskInput.mockReturnValue({
+      taxpayerProfile: {
+        form8606: {
+          taxpayer: {
+            priorTraditionalIRABasis: 0,
+            traditionalIRADistributions: 6997.92,
+            traditionalToRothConversions: 6997.92,
+          },
+        },
+      },
+    });
+
+    const result = await addForm8606DataTool.invoke({
+      person: 'taxpayer',
+      data: {
+        nondeductibleTraditionalContributions: 7000,
+        yearEndTraditionalIRAValue: 0,
+      },
+    }, fakeConfig);
+
+    const { taxpayerProfile } = extractCommand(result);
+    expect(taxpayerProfile.form8606.taxpayer).toEqual({
+      nondeductibleTraditionalContributions: 7000,
+      priorTraditionalIRABasis: 0,
+      yearEndTraditionalIRAValue: 0,
+      traditionalIRADistributions: 6997.92,
+      traditionalToRothConversions: 6997.92,
+    });
+  });
 });
 
 // ---------------------------------------------------------------------------
