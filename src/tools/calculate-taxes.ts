@@ -125,6 +125,11 @@ export function normalizeProfile(raw: Record<string, any>): TaxpayerProfile {
     dateOfBirth: d.dateOfBirth ?? '2020-01-01',
     relationship: d.relationship ?? 'child',
     ssn: d.ssn,
+    hasRequiredSSN: d.hasRequiredSSN,
+    livedWithTaxpayerMoreThanHalfYear: d.livedWithTaxpayerMoreThanHalfYear,
+    livedInUSMoreThanHalfYear: d.livedInUSMoreThanHalfYear,
+    isFullTimeStudent: d.isFullTimeStudent,
+    isPermanentlyTotallyDisabled: d.isPermanentlyTotallyDisabled,
   }));
 
   // --- Deductions ---

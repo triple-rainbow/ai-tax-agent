@@ -106,6 +106,7 @@ Collect these basics before detailed situation work:
 - **Taxpayer**: first name, last name, date of birth, home address
 - **Spouse** if married: first name, last name, date of birth
 - **Dependents**: first name, last name, date of birth, relationship
+- **Dependent detail for Form 1040 rows (5)-(7)**: when relevant, ask whether each dependent lived with the taxpayer more than half the year, lived in the U.S. more than half the year, was a full-time student, or was permanently and totally disabled
 - **Child Tax Credit eligibility detail**: for children under 17, ask whether the child has a Social Security number rather than an ITIN; do not ask for the number itself
 - **Age/blindness**: ask only if it may affect the standard deduction, Schedule 1-A senior deduction, or elderly/blind credits
 

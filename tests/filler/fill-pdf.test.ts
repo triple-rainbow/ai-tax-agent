@@ -289,6 +289,7 @@ describe('fillAllForms', () => {
     expect(form.getTextField('topmostSubform[0].Page1[0].f1_15[0]').getText()).toBe('Doe');
     expect(form.getTextField('topmostSubform[0].Page1[0].f1_17[0]').getText()).toBe('John');
     expect(form.getTextField('topmostSubform[0].Page1[0].f1_18[0]').getText()).toBe('Doe');
+    expect(form.getCheckBox('topmostSubform[0].Page1[0].c1_5[0]').isChecked()).toBe(true);
 
     expect(form.getTextField('topmostSubform[0].Page1[0].f1_07[0]').getText()).toBeUndefined();
     expect(form.getTextField('topmostSubform[0].Page1[0].f1_08[0]').getText()).toBeUndefined();
@@ -296,7 +297,7 @@ describe('fillAllForms', () => {
     expect(form.getTextField('topmostSubform[0].Page1[0].f1_11[0]').getText()).toBeUndefined();
   });
 
-  it('fills the 2025 Form 1040 filing status checkbox and dependent names', async () => {
+  it('fills the 2025 Form 1040 filing status checkbox and dependent detail fields', async () => {
     const result: TaxResult = {
       forms: [
         {
@@ -339,6 +340,8 @@ describe('fillAllForms', () => {
           dateOfBirth: '2015-06-01',
           relationship: 'daughter',
           hasRequiredSSN: true,
+          livedWithTaxpayerMoreThanHalfYear: true,
+          livedInUSMoreThanHalfYear: true,
         },
         {
           firstName: 'Bob',
@@ -347,6 +350,20 @@ describe('fillAllForms', () => {
           dateOfBirth: '2017-08-15',
           relationship: 'son',
           hasRequiredSSN: true,
+          livedWithTaxpayerMoreThanHalfYear: true,
+          livedInUSMoreThanHalfYear: true,
+          isFullTimeStudent: true,
+        },
+        {
+          firstName: 'Carol',
+          lastName: 'Doe',
+          ssn: '333-33-3333',
+          dateOfBirth: '2003-02-03',
+          relationship: 'daughter',
+          hasRequiredSSN: false,
+          livedWithTaxpayerMoreThanHalfYear: true,
+          livedInUSMoreThanHalfYear: true,
+          isPermanentlyTotallyDisabled: true,
         },
       ],
       income: {
@@ -375,11 +392,33 @@ describe('fillAllForms', () => {
     expect(form.getCheckBox('topmostSubform[0].Page1[0].c1_8[0]').isChecked()).toBe(false);
 
     expect(form.getTextField('topmostSubform[0].Page1[0].Table_Dependents[0].Row1[0].f1_31[0]').getText()).toBe('Alice');
-    expect(form.getTextField('topmostSubform[0].Page1[0].Table_Dependents[0].Row2[0].f1_35[0]').getText()).toBe('Doe');
-    expect(form.getTextField('topmostSubform[0].Page1[0].Table_Dependents[0].Row1[0].f1_32[0]').getText()).toBe('Bob');
+    expect(form.getTextField('topmostSubform[0].Page1[0].Table_Dependents[0].Row1[0].f1_32[0]').getText()).toBe('Doe');
+    expect(form.getTextField('topmostSubform[0].Page1[0].Table_Dependents[0].Row1[0].f1_34[0]').getText()).toBe('daughter');
+    expect(form.getCheckBox('topmostSubform[0].Page1[0].Table_Dependents[0].Row5[0].Dependent1[0].c1_12[0]').isChecked()).toBe(true);
+    expect(form.getCheckBox('topmostSubform[0].Page1[0].Table_Dependents[0].Row5[0].Dependent1[0].c1_13[0]').isChecked()).toBe(true);
+    expect(form.getCheckBox('topmostSubform[0].Page1[0].Table_Dependents[0].Row7[0].Dependent1[0].c1_28[0]').isChecked()).toBe(true);
+    expect(form.getCheckBox('topmostSubform[0].Page1[0].Table_Dependents[0].Row7[0].Dependent1[0].c1_28[1]').isChecked()).toBe(false);
+
+    expect(form.getTextField('topmostSubform[0].Page1[0].Table_Dependents[0].Row2[0].f1_35[0]').getText()).toBe('Bob');
     expect(form.getTextField('topmostSubform[0].Page1[0].Table_Dependents[0].Row2[0].f1_36[0]').getText()).toBe('Doe');
-    expect(form.getTextField('topmostSubform[0].Page1[0].Table_Dependents[0].Row1[0].f1_33[0]').getText()).toBeUndefined();
-    expect(form.getTextField('topmostSubform[0].Page1[0].Table_Dependents[0].Row2[0].f1_37[0]').getText()).toBeUndefined();
+    expect(form.getTextField('topmostSubform[0].Page1[0].Table_Dependents[0].Row2[0].f1_38[0]').getText()).toBe('son');
+    expect(form.getCheckBox('topmostSubform[0].Page1[0].Table_Dependents[0].Row5[0].Dependent2[0].c1_14[0]').isChecked()).toBe(true);
+    expect(form.getCheckBox('topmostSubform[0].Page1[0].Table_Dependents[0].Row5[0].Dependent2[0].c1_15[0]').isChecked()).toBe(true);
+    expect(form.getCheckBox('topmostSubform[0].Page1[0].Table_Dependents[0].Row6[0].Dependent2[0].c1_22[0]').isChecked()).toBe(true);
+    expect(form.getCheckBox('topmostSubform[0].Page1[0].Table_Dependents[0].Row7[0].Dependent2[0].c1_29[0]').isChecked()).toBe(true);
+    expect(form.getCheckBox('topmostSubform[0].Page1[0].Table_Dependents[0].Row7[0].Dependent2[0].c1_29[1]').isChecked()).toBe(false);
+
+    expect(form.getTextField('topmostSubform[0].Page1[0].Table_Dependents[0].Row3[0].f1_39[0]').getText()).toBe('Carol');
+    expect(form.getTextField('topmostSubform[0].Page1[0].Table_Dependents[0].Row3[0].f1_40[0]').getText()).toBe('Doe');
+    expect(form.getTextField('topmostSubform[0].Page1[0].Table_Dependents[0].Row3[0].f1_42[0]').getText()).toBe('daughter');
+    expect(form.getCheckBox('topmostSubform[0].Page1[0].Table_Dependents[0].Row5[0].Dependent3[0].c1_16[0]').isChecked()).toBe(true);
+    expect(form.getCheckBox('topmostSubform[0].Page1[0].Table_Dependents[0].Row5[0].Dependent3[0].c1_17[0]').isChecked()).toBe(true);
+    expect(form.getCheckBox('topmostSubform[0].Page1[0].Table_Dependents[0].Row6[0].Dependent3[0].c1_25[0]').isChecked()).toBe(true);
+    expect(form.getCheckBox('topmostSubform[0].Page1[0].Table_Dependents[0].Row7[0].Dependent3[0].c1_30[0]').isChecked()).toBe(false);
+    expect(form.getCheckBox('topmostSubform[0].Page1[0].Table_Dependents[0].Row7[0].Dependent3[0].c1_30[1]').isChecked()).toBe(true);
+
+    expect(form.getTextField('topmostSubform[0].Page1[0].Table_Dependents[0].Row4[0].f1_43[0]').getText()).toBeUndefined();
+    expect(form.getTextField('topmostSubform[0].Page1[0].Table_Dependents[0].Row4[0].f1_44[0]').getText()).toBeUndefined();
   });
 
   it('writes separate Form 8606 PDFs for taxpayer and spouse on a joint return', async () => {

@@ -169,17 +169,109 @@ const FORM_1040_FILING_STATUS_FIELDS: Record<string, string> = {
 
 const FORM_1040_DEPENDENT_FIRST_NAME_FIELDS = [
   'topmostSubform[0].Page1[0].Table_Dependents[0].Row1[0].f1_31[0]',
-  'topmostSubform[0].Page1[0].Table_Dependents[0].Row1[0].f1_32[0]',
-  'topmostSubform[0].Page1[0].Table_Dependents[0].Row1[0].f1_33[0]',
-  'topmostSubform[0].Page1[0].Table_Dependents[0].Row1[0].f1_34[0]',
+  'topmostSubform[0].Page1[0].Table_Dependents[0].Row2[0].f1_35[0]',
+  'topmostSubform[0].Page1[0].Table_Dependents[0].Row3[0].f1_39[0]',
+  'topmostSubform[0].Page1[0].Table_Dependents[0].Row4[0].f1_43[0]',
 ];
 
 const FORM_1040_DEPENDENT_LAST_NAME_FIELDS = [
-  'topmostSubform[0].Page1[0].Table_Dependents[0].Row2[0].f1_35[0]',
+  'topmostSubform[0].Page1[0].Table_Dependents[0].Row1[0].f1_32[0]',
   'topmostSubform[0].Page1[0].Table_Dependents[0].Row2[0].f1_36[0]',
-  'topmostSubform[0].Page1[0].Table_Dependents[0].Row2[0].f1_37[0]',
-  'topmostSubform[0].Page1[0].Table_Dependents[0].Row2[0].f1_38[0]',
+  'topmostSubform[0].Page1[0].Table_Dependents[0].Row3[0].f1_40[0]',
+  'topmostSubform[0].Page1[0].Table_Dependents[0].Row4[0].f1_44[0]',
 ];
+
+const FORM_1040_DEPENDENT_RELATIONSHIP_FIELDS = [
+  'topmostSubform[0].Page1[0].Table_Dependents[0].Row1[0].f1_34[0]',
+  'topmostSubform[0].Page1[0].Table_Dependents[0].Row2[0].f1_38[0]',
+  'topmostSubform[0].Page1[0].Table_Dependents[0].Row3[0].f1_42[0]',
+  'topmostSubform[0].Page1[0].Table_Dependents[0].Row4[0].f1_46[0]',
+];
+
+const FORM_1040_DEPENDENT_LIVED_WITH_YOU_FIELDS = [
+  'topmostSubform[0].Page1[0].Table_Dependents[0].Row5[0].Dependent1[0].c1_12[0]',
+  'topmostSubform[0].Page1[0].Table_Dependents[0].Row5[0].Dependent2[0].c1_14[0]',
+  'topmostSubform[0].Page1[0].Table_Dependents[0].Row5[0].Dependent3[0].c1_16[0]',
+  'topmostSubform[0].Page1[0].Table_Dependents[0].Row5[0].Dependent4[0].c1_18[0]',
+];
+
+const FORM_1040_DEPENDENT_LIVED_IN_US_FIELDS = [
+  'topmostSubform[0].Page1[0].Table_Dependents[0].Row5[0].Dependent1[0].c1_13[0]',
+  'topmostSubform[0].Page1[0].Table_Dependents[0].Row5[0].Dependent2[0].c1_15[0]',
+  'topmostSubform[0].Page1[0].Table_Dependents[0].Row5[0].Dependent3[0].c1_17[0]',
+  'topmostSubform[0].Page1[0].Table_Dependents[0].Row5[0].Dependent4[0].c1_19[0]',
+];
+
+const FORM_1040_DEPENDENT_FULL_TIME_STUDENT_FIELDS = [
+  'topmostSubform[0].Page1[0].Table_Dependents[0].Row6[0].Dependent1[0].c1_20[0]',
+  'topmostSubform[0].Page1[0].Table_Dependents[0].Row6[0].Dependent2[0].c1_22[0]',
+  'topmostSubform[0].Page1[0].Table_Dependents[0].Row6[0].Dependent3[0].c1_24[0]',
+  'topmostSubform[0].Page1[0].Table_Dependents[0].Row6[0].Dependent4[0].c1_26[0]',
+];
+
+const FORM_1040_DEPENDENT_DISABLED_FIELDS = [
+  'topmostSubform[0].Page1[0].Table_Dependents[0].Row6[0].Dependent1[0].c1_21[0]',
+  'topmostSubform[0].Page1[0].Table_Dependents[0].Row6[0].Dependent2[0].c1_23[0]',
+  'topmostSubform[0].Page1[0].Table_Dependents[0].Row6[0].Dependent3[0].c1_25[0]',
+  'topmostSubform[0].Page1[0].Table_Dependents[0].Row6[0].Dependent4[0].c1_27[0]',
+];
+
+const FORM_1040_DEPENDENT_CHILD_TAX_CREDIT_FIELDS = [
+  'topmostSubform[0].Page1[0].Table_Dependents[0].Row7[0].Dependent1[0].c1_28[0]',
+  'topmostSubform[0].Page1[0].Table_Dependents[0].Row7[0].Dependent2[0].c1_29[0]',
+  'topmostSubform[0].Page1[0].Table_Dependents[0].Row7[0].Dependent3[0].c1_30[0]',
+  'topmostSubform[0].Page1[0].Table_Dependents[0].Row7[0].Dependent4[0].c1_31[0]',
+];
+
+const FORM_1040_DEPENDENT_OTHER_CREDIT_FIELDS = [
+  'topmostSubform[0].Page1[0].Table_Dependents[0].Row7[0].Dependent1[0].c1_28[1]',
+  'topmostSubform[0].Page1[0].Table_Dependents[0].Row7[0].Dependent2[0].c1_29[1]',
+  'topmostSubform[0].Page1[0].Table_Dependents[0].Row7[0].Dependent3[0].c1_30[1]',
+  'topmostSubform[0].Page1[0].Table_Dependents[0].Row7[0].Dependent4[0].c1_31[1]',
+];
+
+function ageAtEndOfTaxYear(dateOfBirth: string | undefined, taxYear: number): number | null {
+  if (!dateOfBirth) return null;
+  const birthDate = new Date(dateOfBirth);
+  if (Number.isNaN(birthDate.getTime())) return null;
+
+  const yearEnd = new Date(`${taxYear}-12-31T00:00:00Z`);
+  let age = yearEnd.getUTCFullYear() - birthDate.getUTCFullYear();
+  const monthDelta = yearEnd.getUTCMonth() - birthDate.getUTCMonth();
+  if (monthDelta < 0 || (monthDelta === 0 && yearEnd.getUTCDate() < birthDate.getUTCDate())) {
+    age--;
+  }
+  return age;
+}
+
+function hasUSAddress(profile: TaxpayerProfile): boolean {
+  const { state, zip } = profile.taxpayer.address ?? {};
+  return Boolean(state?.trim() && zip?.trim());
+}
+
+function isLikelyQualifyingChild(dependent: TaxpayerProfile['dependents'][number], taxYear: number): boolean {
+  const age = ageAtEndOfTaxYear(dependent.dateOfBirth, taxYear);
+  if (age === null) return false;
+  if (dependent.isPermanentlyTotallyDisabled) return true;
+  if (age < 19) return true;
+  return age < 24 && dependent.isFullTimeStudent === true;
+}
+
+function qualifiesForChildTaxCredit(
+  dependent: TaxpayerProfile['dependents'][number],
+  taxYear: number,
+): boolean {
+  const age = ageAtEndOfTaxYear(dependent.dateOfBirth, taxYear);
+  if (age === null || age >= 17) return false;
+  return dependent.hasRequiredSSN !== false;
+}
+
+function qualifiesForOtherDependentCredit(
+  dependent: TaxpayerProfile['dependents'][number],
+  taxYear: number,
+): boolean {
+  return !qualifiesForChildTaxCredit(dependent, taxYear);
+}
 
 function applyForm1040ProfileFields(
   fieldValues: Record<string, string>,
@@ -202,6 +294,10 @@ function applyForm1040ProfileFields(
     fieldValues[`${addr}.f1_24[0]`] = tp.address.zip;
   }
 
+  if (hasUSAddress(profile)) {
+    fieldValues[`${P1}.c1_5[0]`] = 'checked';
+  }
+
   if (profile.spouse) {
     const sp = profile.spouse;
     fieldValues[`${P1}.f1_17[0]`] = sp.firstName;
@@ -217,6 +313,31 @@ function applyForm1040ProfileFields(
   profile.dependents.slice(0, 4).forEach((dependent, index) => {
     fieldValues[FORM_1040_DEPENDENT_FIRST_NAME_FIELDS[index]] = dependent.firstName;
     fieldValues[FORM_1040_DEPENDENT_LAST_NAME_FIELDS[index]] = dependent.lastName;
+    fieldValues[FORM_1040_DEPENDENT_RELATIONSHIP_FIELDS[index]] = dependent.relationship;
+
+    const livedWithTaxpayer = dependent.livedWithTaxpayerMoreThanHalfYear ?? isLikelyQualifyingChild(dependent, profile.taxYear);
+    if (livedWithTaxpayer) {
+      fieldValues[FORM_1040_DEPENDENT_LIVED_WITH_YOU_FIELDS[index]] = 'checked';
+    }
+
+    const livedInUS = dependent.livedInUSMoreThanHalfYear ?? (livedWithTaxpayer && hasUSAddress(profile));
+    if (livedInUS) {
+      fieldValues[FORM_1040_DEPENDENT_LIVED_IN_US_FIELDS[index]] = 'checked';
+    }
+
+    if (dependent.isFullTimeStudent) {
+      fieldValues[FORM_1040_DEPENDENT_FULL_TIME_STUDENT_FIELDS[index]] = 'checked';
+    }
+
+    if (dependent.isPermanentlyTotallyDisabled) {
+      fieldValues[FORM_1040_DEPENDENT_DISABLED_FIELDS[index]] = 'checked';
+    }
+
+    if (qualifiesForChildTaxCredit(dependent, profile.taxYear)) {
+      fieldValues[FORM_1040_DEPENDENT_CHILD_TAX_CREDIT_FIELDS[index]] = 'checked';
+    } else if (qualifiesForOtherDependentCredit(dependent, profile.taxYear)) {
+      fieldValues[FORM_1040_DEPENDENT_OTHER_CREDIT_FIELDS[index]] = 'checked';
+    }
   });
 }
 

@@ -318,7 +318,7 @@ export const setDependentsTool = tool(
     name: 'setDependents',
     description: 'Set the list of dependents for the tax return. Replaces any previously set dependents.',
     schema: z.object({
-      dependents: z.array(DependentSchema).describe('Array of dependents with firstName, lastName, dateOfBirth, relationship, and hasRequiredSSN (boolean, required for children under 17 to qualify for Child Tax Credit)'),
+      dependents: z.array(DependentSchema).describe('Array of dependents with firstName, lastName, dateOfBirth, relationship, hasRequiredSSN, and optional Form 1040 detail flags for whether they lived with the taxpayer more than half the year, lived in the U.S. more than half the year, were a full-time student, or were permanently and totally disabled'),
     }),
   },
 );

@@ -55,6 +55,10 @@ export const DependentSchema = z.object({
   dateOfBirth: z.string(),
   relationship: z.string(),
   hasRequiredSSN: z.boolean().optional(),
+  livedWithTaxpayerMoreThanHalfYear: z.boolean().optional(),
+  livedInUSMoreThanHalfYear: z.boolean().optional(),
+  isFullTimeStudent: z.boolean().optional(),
+  isPermanentlyTotallyDisabled: z.boolean().optional(),
 });
 
 export type Dependent = z.infer<typeof DependentSchema>;
