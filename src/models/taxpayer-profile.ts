@@ -140,6 +140,9 @@ export const EstimatedPaymentsSchema = z.object({
   q3: z.number().optional(),
   q4: z.number().optional(),
   priorYearOverpayment: z.number().optional(),
+  priorYearTax: z.number().optional(),
+  priorYearAGI: z.number().optional(),
+  priorYearReturnWasFullYear: z.boolean().optional(),
 });
 
 export type EstimatedPayments = z.infer<typeof EstimatedPaymentsSchema>;

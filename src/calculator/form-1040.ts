@@ -20,6 +20,7 @@ export interface Form1040Deps {
   pensionAnnuities: { gross: number; taxable: number };
   qbiDeduction: number;
   eitcAmount: number;
+  estimatedTaxPenalty?: number;
 }
 
 function getLine(form: FormResult, line: string): number {
@@ -104,6 +105,7 @@ function calculateCapGainsTax(
 export function calculateForm1040(profile: TaxpayerProfile, deps: Form1040Deps): FormResult {
   const items = [];
   const filingStatus = profile.filingStatus;
+  const estimatedTaxPenalty = Math.round((deps.estimatedTaxPenalty ?? 0) * 100) / 100;
 
   // --- Income ---
 
@@ -335,12 +337,22 @@ export function calculateForm1040(profile: TaxpayerProfile, deps: Form1040Deps):
   items.push(lineItem('1040.line33', totalPayments, 'Total payments', ['1040.line25d', '1040.line26', '1040.line32']));
 
   // Lines 34/35a/37: Overpaid or Amount owed
-  const difference = totalPayments - totalTax;
-  if (difference >= 0) {
-    items.push(lineItem('1040.line34', difference, 'Overpaid', ['1040.line33', '1040.line24']));
-    items.push(lineItem('1040.line35a', difference, 'Refunded to you', ['1040.line34']));
+  const differenceBeforePenalty = totalPayments - totalTax;
+  if (differenceBeforePenalty >= 0) {
+    items.push(lineItem('1040.line34', differenceBeforePenalty, 'Overpaid', ['1040.line33', '1040.line24']));
+
+    const refundAfterPenalty = Math.max(0, differenceBeforePenalty - estimatedTaxPenalty);
+    items.push(lineItem('1040.line35a', refundAfterPenalty, 'Refunded to you', ['1040.line34', '1040.line38']));
+
+    if (estimatedTaxPenalty > differenceBeforePenalty) {
+      items.push(lineItem('1040.line37', estimatedTaxPenalty - differenceBeforePenalty, 'Amount you owe', ['1040.line38', '1040.line34']));
+    }
   } else {
-    items.push(lineItem('1040.line37', -difference, 'Amount you owe', ['1040.line24', '1040.line33']));
+    items.push(lineItem('1040.line37', -differenceBeforePenalty + estimatedTaxPenalty, 'Amount you owe', ['1040.line24', '1040.line33', '1040.line38']));
+  }
+
+  if (estimatedTaxPenalty > 0) {
+    items.push(lineItem('1040.line38', estimatedTaxPenalty, 'Estimated tax penalty (Form 2210)', ['form2210.secA.penalty']));
   }
 
   return { formId: '1040', lineItems: items };

@@ -63,6 +63,7 @@ const FORM_1040_FIELD_MAP: Record<string, string> = {
   '1040.line35a': 'topmostSubform[0].Page2[0].f2_31[0]',   // Refund
   '1040.line36':  'topmostSubform[0].Page2[0].f2_34[0]',   // Applied to next year
   '1040.line37':  'topmostSubform[0].Page2[0].f2_35[0]',   // Amount owed
+  '1040.line38':  'topmostSubform[0].Page2[0].f2_36[0]',   // Estimated tax penalty
 };
 
 /**

@@ -321,6 +321,23 @@ describe('setEstimatedPaymentsTool', () => {
     expect(taxpayerProfile.estimatedPayments.q4).toBe(5000);
     expect(message).toContain('20,000');
   });
+
+  it('stores prior-year safe-harbor details for Form 2210', async () => {
+    const result = await setEstimatedPaymentsTool.invoke({
+      estimatedPayments: {
+        q1: 5000,
+        priorYearTax: 12000,
+        priorYearAGI: 175000,
+        priorYearReturnWasFullYear: true,
+      },
+    }, fakeConfig);
+    const { taxpayerProfile, message } = extractCommand(result);
+    expect(taxpayerProfile.estimatedPayments.priorYearTax).toBe(12000);
+    expect(taxpayerProfile.estimatedPayments.priorYearAGI).toBe(175000);
+    expect(taxpayerProfile.estimatedPayments.priorYearReturnWasFullYear).toBe(true);
+    expect(message).toContain('prior-year tax');
+    expect(message).toContain('prior-year AGI');
+  });
 });
 
 // ---------------------------------------------------------------------------

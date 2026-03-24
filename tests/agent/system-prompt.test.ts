@@ -81,4 +81,11 @@ describe('buildSystemPrompt', () => {
     expect(p).toContain('Do not call `calculateTaxes` or `validateProfile` in the same assistant turn as any profile-mutating tool call');
     expect(p).toContain('First save data, wait for tool results, then call review/calculation tools in a later turn');
   });
+
+  it('includes prior-year safe-harbor guidance for estimated tax penalty questions', () => {
+    const p = buildSystemPrompt('/workspace');
+    expect(p).toContain('prior-year total tax used for estimated-tax safe harbor');
+    expect(p).toContain('prior-year AGI');
+    expect(p).toContain('prior-year return covered a full 12-month year');
+  });
 });

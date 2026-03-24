@@ -232,10 +232,10 @@ describe('mergeProfiles', () => {
 
   it('merges estimated payment quarters without overwriting earlier entries', () => {
     const prev: Partial<TaxpayerProfile> = {
-      estimatedPayments: { q1: 29000, q2: 29000 },
+      estimatedPayments: { q1: 29000, q2: 29000, priorYearTax: 12000 },
     };
     const next: Partial<TaxpayerProfile> = {
-      estimatedPayments: { q3: 38000, priorYearOverpayment: 1500 },
+      estimatedPayments: { q3: 38000, priorYearOverpayment: 1500, priorYearAGI: 165000 },
     };
 
     const result = mergeProfiles(prev, next);
@@ -244,6 +244,8 @@ describe('mergeProfiles', () => {
       q2: 29000,
       q3: 38000,
       priorYearOverpayment: 1500,
+      priorYearTax: 12000,
+      priorYearAGI: 165000,
     });
   });
 

@@ -418,4 +418,44 @@ describe('Form 1040 — summary', () => {
     expect(typeof result.summary).toBe('string');
     expect(result.summary.length).toBeGreaterThan(0);
   });
+
+  it('adds estimated tax penalty to line 38 and final amount owed', () => {
+    const profile = makeProfile({
+      income: {
+        wages: [{
+          employer: { name: 'Acme', ein: '12-3456789', address: '456 Corp' },
+          employee: { name: 'Jane Doe', ssn: '123-45-6789', address: '123 Main' },
+          wages: 100000,
+          federalWithheld: 7000,
+          socialSecurityWages: 100000,
+          socialSecurityTax: 6200,
+          medicareWages: 100000,
+          medicareTax: 1450,
+        }],
+        interest: [],
+        dividends: [],
+        selfEmployment: [],
+        capitalGains: [],
+        otherIncome: [],
+      },
+      estimatedPayments: {
+        priorYearTax: 10000,
+        priorYearAGI: 90000,
+        priorYearReturnWasFullYear: true,
+      },
+    });
+
+    const result = calculateTaxReturn(profile);
+    const form1040 = result.forms.find(f => f.formId === '1040')!;
+    const line24 = form1040.lineItems.find(l => l.line === '1040.line24')!.value;
+    const line33 = form1040.lineItems.find(l => l.line === '1040.line33')!.value;
+    const line37 = form1040.lineItems.find(l => l.line === '1040.line37')!.value;
+    const line38 = form1040.lineItems.find(l => l.line === '1040.line38')!.value;
+
+    expect(line38).toBeGreaterThan(0);
+    expect(line37).toBeCloseTo(line24 - line33 + line38, 2);
+    expect(result.totalRefundOrOwed).toBeCloseTo(-line37, 2);
+    expect(result.summary).toContain('Estimated Tax Penalty');
+    expect(result.forms.some(f => f.formId === 'form2210')).toBe(true);
+  });
 });

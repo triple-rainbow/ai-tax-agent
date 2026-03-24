@@ -123,6 +123,7 @@ function generateSummary(form1040: FormResult, totalRefundOrOwed: number): strin
   const taxableIncome = getLine(form1040, '1040.line15');
   const totalTax = getLine(form1040, '1040.line24');
   const totalPayments = getLine(form1040, '1040.line33');
+  const estimatedTaxPenalty = getLine(form1040, '1040.line38');
 
   const lines = [
     `Total Income: $${totalIncome.toLocaleString('en-US', { minimumFractionDigits: 2 })}`,
@@ -131,6 +132,9 @@ function generateSummary(form1040: FormResult, totalRefundOrOwed: number): strin
     `Total Tax: $${totalTax.toLocaleString('en-US', { minimumFractionDigits: 2 })}`,
     `Total Payments: $${totalPayments.toLocaleString('en-US', { minimumFractionDigits: 2 })}`,
   ];
+  if (estimatedTaxPenalty > 0) {
+    lines.push(`Estimated Tax Penalty: $${estimatedTaxPenalty.toLocaleString('en-US', { minimumFractionDigits: 2 })}`);
+  }
 
   if (totalRefundOrOwed > 0) {
     lines.push(`Refund: $${totalRefundOrOwed.toLocaleString('en-US', { minimumFractionDigits: 2 })}`);
@@ -410,7 +414,7 @@ export function calculateTaxReturn(profile: TaxpayerProfile): TaxResult {
 
   // Step 21: Final Form 1040
   logDetail('Step 21: Form 1040 final pass (with all schedules)...');
-  const form1040 = calculateForm1040(profile, {
+  const preliminaryForm1040 = calculateForm1040(profile, {
     scheduleA,
     scheduleB,
     scheduleC,
@@ -427,9 +431,10 @@ export function calculateTaxReturn(profile: TaxpayerProfile): TaxResult {
     pensionAnnuities,
     qbiDeduction,
     eitcAmount,
+    estimatedTaxPenalty: 0,
   });
   logDetail('Form 1040 (final):');
-  logFormResult(form1040);
+  logFormResult(preliminaryForm1040);
 
   // Step 22: Form 8959 (Additional Medicare Tax) — detailed breakdown
   const totalMedicareWages = profile.income.wages.reduce((sum, w) => sum + w.medicareWages, 0);
@@ -451,17 +456,42 @@ export function calculateTaxReturn(profile: TaxpayerProfile): TaxResult {
   logSchedule('Form 8960', form8960);
 
   // Step 24: Form 2210 (Estimated Tax Penalty)
-  const totalTaxForPenalty = getLine(form1040, '1040.line24');
-  const totalWithheldForPenalty = getLine(form1040, '1040.line33');
-  // Use prior year tax if available, otherwise use current year as fallback
-  const priorYearTax = totalTaxForPenalty; // TODO: use actual prior year tax from profile when available
+  const refundableCreditsForPenalty =
+    getLine(preliminaryForm1040, '1040.line27a')
+    + getLine(preliminaryForm1040, '1040.line28')
+    + getLine(preliminaryForm1040, '1040.line29')
+    + getLine(preliminaryForm1040, '1040.line30');
+  const currentYearTaxShownForPenalty = Math.max(0, getLine(preliminaryForm1040, '1040.line24') - refundableCreditsForPenalty);
+  const totalWithheldForPenalty = getLine(preliminaryForm1040, '1040.line25d');
   logDetail('Step 24: Computing Form 2210 (Estimated Tax Penalty)...');
   const form2210 = calculateForm2210(profile, {
-    totalTax: totalTaxForPenalty,
+    currentYearTaxShown: currentYearTaxShownForPenalty,
     totalWithheld: totalWithheldForPenalty,
-    priorYearTax,
   });
   logSchedule('Form 2210', form2210);
+
+  const estimatedTaxPenalty = getLine(form2210, 'form2210.secA.penalty');
+  const form1040 = calculateForm1040(profile, {
+    scheduleA,
+    scheduleB,
+    scheduleC,
+    scheduleD,
+    schedule1,
+    scheduleSE,
+    schedule1A,
+    schedule2,
+    schedule3,
+    schedule8812,
+    form8863,
+    socialSecurity,
+    iraDistributions,
+    pensionAnnuities,
+    qbiDeduction,
+    eitcAmount,
+    estimatedTaxPenalty,
+  });
+  logDetail('Form 1040 (with estimated tax penalty, if any):');
+  logFormResult(form1040);
 
   // Collect all forms that have content
   const forms = [
@@ -474,7 +504,8 @@ export function calculateTaxReturn(profile: TaxpayerProfile): TaxResult {
 
   const totalTax = getLine(form1040, '1040.line24');
   const totalPayments = getLine(form1040, '1040.line33');
-  const totalRefundOrOwed = totalPayments - totalTax;
+  const totalPenalty = getLine(form1040, '1040.line38');
+  const totalRefundOrOwed = totalPayments - totalTax - totalPenalty;
 
   return {
     forms,

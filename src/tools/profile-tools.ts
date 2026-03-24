@@ -382,13 +382,23 @@ export const setEstimatedPaymentsTool = tool(
     const total = (estimatedPayments.q1 ?? 0) + (estimatedPayments.q2 ?? 0)
       + (estimatedPayments.q3 ?? 0) + (estimatedPayments.q4 ?? 0)
       + (estimatedPayments.priorYearOverpayment ?? 0);
-    return profileCommand(updated, `Estimated payments set: $${total.toLocaleString()} total.`, config);
+    const parts = [`$${total.toLocaleString()} total payments/credits`];
+    if (estimatedPayments.priorYearTax != null) {
+      parts.push(`prior-year tax $${estimatedPayments.priorYearTax.toLocaleString()}`);
+    }
+    if (estimatedPayments.priorYearAGI != null) {
+      parts.push(`prior-year AGI $${estimatedPayments.priorYearAGI.toLocaleString()}`);
+    }
+    if (estimatedPayments.priorYearReturnWasFullYear === false) {
+      parts.push('prior-year return was not a full 12-month year');
+    }
+    return profileCommand(updated, `Estimated payments set: ${parts.join(', ')}.`, config);
   },
   {
     name: 'setEstimatedPayments',
-    description: 'Set estimated tax payments (quarterly and/or prior year overpayment).',
+    description: 'Set estimated tax payments and prior-year safe-harbor details used for the estimated tax penalty calculation.',
     schema: z.object({
-      estimatedPayments: EstimatedPaymentsSchema.describe('Estimated payments: q1, q2, q3, q4, priorYearOverpayment'),
+      estimatedPayments: EstimatedPaymentsSchema.describe('Estimated payments: q1, q2, q3, q4, priorYearOverpayment, and optional priorYearTax / priorYearAGI / priorYearReturnWasFullYear for Form 2210 safe harbor'),
     }),
   },
 );

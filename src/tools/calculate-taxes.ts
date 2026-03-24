@@ -140,6 +140,14 @@ export function normalizeProfile(raw: Record<string, any>): TaxpayerProfile {
       estimatedPayments[qKey] = (estimatedPayments[qKey] ?? 0) + (ep.paymentAmount ?? ep.amount ?? 0);
     }
   }
+  if (raw.priorYearTax != null || raw.priorYearAGI != null || raw.priorYearReturnWasFullYear != null) {
+    estimatedPayments = {
+      ...(estimatedPayments ?? {}),
+      ...(raw.priorYearTax != null ? { priorYearTax: raw.priorYearTax } : {}),
+      ...(raw.priorYearAGI != null ? { priorYearAGI: raw.priorYearAGI } : {}),
+      ...(raw.priorYearReturnWasFullYear != null ? { priorYearReturnWasFullYear: raw.priorYearReturnWasFullYear } : {}),
+    };
+  }
 
   return {
     taxYear: raw.taxYear ?? 2025,

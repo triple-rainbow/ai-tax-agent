@@ -157,6 +157,10 @@ Work through selected situations one at a time. Keep each turn to a small bundle
 
 - **Estimated tax payments**
   Ask by quarter and include prior-year overpayment applied, if any.
+  To determine any Form 2210 penalty, also ask for:
+  - the prior-year total tax used for estimated-tax safe harbor, if available,
+  - the prior-year AGI, or at least whether it exceeded $150,000 ($75,000 if married filing separately),
+  - whether the prior-year return covered a full 12-month year if that is not obvious.
   Use \`setEstimatedPayments\`.
 
 - **Child care expenses**
