@@ -7,6 +7,14 @@ import taxRules from '../../tax-rules/2025.json' with { type: 'json' };
 const MEDICAL_THRESHOLD_RATE = 0.075;
 const CUTOFF_DATE = '2017-12-15';
 
+type MortgageDebtBucket = 'pre' | 'post';
+
+type MortgageDebtSegment = {
+  principal: number;
+  interest: number;
+  bucket: MortgageDebtBucket;
+};
+
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
@@ -27,6 +35,10 @@ function getSaltCap(filingStatus: string, agi: number): number {
   return isMFS ? line9 / 2 : line9;
 }
 
+function getMortgageBucket(originationDate: string): MortgageDebtBucket {
+  return originationDate <= CUTOFF_DATE ? 'pre' : 'post';
+}
+
 /**
  * Calculate deductible mortgage interest across all 1098s, applying
  * the debt limit proration from IRS Pub. 936 / Schedule A instructions.
@@ -37,8 +49,8 @@ function getSaltCap(filingStatus: string, agi: number): number {
  *   by any grandfathered debt
  * - If total outstanding principal exceeds the applicable limit, interest
  *   is prorated: deductible = interest × (limit / principal)
- * - Loans originated on or before 10/13/1987 are fully grandfathered
- *   (no limit on those proceeds)
+ * - For a refinance with prior-loan metadata, the carried-over portion keeps
+ *   the original debt bucket up to the old loan's unpaid principal balance
  */
 function calculateMortgageInterest(
   mortgages: Mortgage1098Data[],
@@ -52,47 +64,88 @@ function calculateMortgageInterest(
   const preLimit = (limits.preDec2017 as Record<string, number>)[preLimitKey];
   const postLimit = (limits.postDec2017 as Record<string, number>)[postLimitKey];
 
-  // Separate loans by origination date
-  const preCutoff: Mortgage1098Data[] = [];
-  const postCutoff: Mortgage1098Data[] = [];
+  const totalInterest = mortgages.reduce((s, m) => s + m.mortgageInterestReceived, 0);
+  const segments: MortgageDebtSegment[] = [];
+  let ignoredInterest = 0;
 
-  for (const m of mortgages) {
-    if (m.originationDate <= CUTOFF_DATE) {
-      preCutoff.push(m);
-    } else {
-      postCutoff.push(m);
+  for (const mortgage of mortgages) {
+    const principal = Math.max(0, mortgage.outstandingPrincipal);
+    const interest = Math.max(0, mortgage.mortgageInterestReceived);
+
+    if (principal === 0 || interest === 0) continue;
+
+    if (
+      mortgage.isRefinance
+      && mortgage.refinancedFromOutstandingPrincipal != null
+      && mortgage.refinancedFromOriginationDate
+    ) {
+      const carriedPrincipal = Math.min(principal, Math.max(0, mortgage.refinancedFromOutstandingPrincipal));
+      const carriedRatio = carriedPrincipal / principal;
+
+      if (carriedPrincipal > 0) {
+        segments.push({
+          principal: carriedPrincipal,
+          interest: interest * carriedRatio,
+          bucket: getMortgageBucket(mortgage.refinancedFromOriginationDate),
+        });
+      }
+
+      const excessPrincipal = Math.max(0, principal - carriedPrincipal);
+      if (excessPrincipal > 0 && mortgage.loanProceedsUsedToBuyBuildImprove !== false) {
+        segments.push({
+          principal: excessPrincipal,
+          interest: interest * (excessPrincipal / principal),
+          bucket: getMortgageBucket(mortgage.originationDate),
+        });
+      } else if (excessPrincipal > 0) {
+        ignoredInterest += interest * (excessPrincipal / principal);
+      }
+
+      continue;
     }
+
+    if (mortgage.loanProceedsUsedToBuyBuildImprove === false) {
+      ignoredInterest += interest;
+      continue;
+    }
+
+    segments.push({
+      principal,
+      interest,
+      bucket: getMortgageBucket(mortgage.originationDate),
+    });
   }
 
-  const prePrincipal = preCutoff.reduce((s, m) => s + m.outstandingPrincipal, 0);
-  const postPrincipal = postCutoff.reduce((s, m) => s + m.outstandingPrincipal, 0);
-  const totalInterest = mortgages.reduce((s, m) => s + m.mortgageInterestReceived, 0);
+  const preSegments = segments.filter(segment => segment.bucket === 'pre');
+  const postSegments = segments.filter(segment => segment.bucket === 'post');
+  const prePrincipal = preSegments.reduce((sum, segment) => sum + segment.principal, 0);
+  const postPrincipal = postSegments.reduce((sum, segment) => sum + segment.principal, 0);
 
   let deductible = 0;
-  let wasLimited = false;
+  let wasLimited = ignoredInterest > 0;
 
   // Pre-cutoff loans: prorate if principal exceeds $1M limit
-  for (const m of preCutoff) {
+  for (const segment of preSegments) {
     if (prePrincipal <= preLimit) {
-      deductible += m.mortgageInterestReceived;
+      deductible += segment.interest;
     } else {
       wasLimited = true;
-      deductible += m.mortgageInterestReceived * (preLimit / prePrincipal);
+      deductible += segment.interest * (preLimit / prePrincipal);
     }
   }
 
   // Post-cutoff loans: limit is $750K minus any grandfathered principal
   const effectivePostLimit = Math.max(0, postLimit - Math.min(prePrincipal, preLimit));
 
-  for (const m of postCutoff) {
+  for (const m of postSegments) {
     if (postPrincipal <= effectivePostLimit) {
-      deductible += m.mortgageInterestReceived;
+      deductible += m.interest;
     } else if (effectivePostLimit <= 0) {
       wasLimited = true;
       // No room left — grandfathered debt already fills the limit
     } else {
       wasLimited = true;
-      deductible += m.mortgageInterestReceived * (effectivePostLimit / postPrincipal);
+      deductible += m.interest * (effectivePostLimit / postPrincipal);
     }
   }
 

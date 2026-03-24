@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { reconcileSituations } from '../../src/tools/show-situation-checklist.js';
-import type { TaxSituation } from '../../src/agent/state.js';
+import { reconcileSituations, SITUATION_EXPLANATIONS } from '../../src/tools/show-situation-checklist.js';
+import { DEFAULT_TAX_SITUATIONS, type TaxSituation } from '../../src/agent/state.js';
 
 describe('reconcileSituations', () => {
   const situations: TaxSituation[] = [
@@ -23,5 +23,18 @@ describe('reconcileSituations', () => {
     const result = reconcileSituations(situations, ['mortgage']);
     expect(result.find(s => s.id === 'donations')!.selected).toBe(false);
     expect(result.find(s => s.id === 'salt')!.selected).toBe(false);
+  });
+});
+
+describe('SITUATION_EXPLANATIONS', () => {
+  it('has an explanation for every default tax situation', () => {
+    for (const situation of DEFAULT_TAX_SITUATIONS) {
+      expect(SITUATION_EXPLANATIONS[situation.id]).toBeTruthy();
+    }
+  });
+
+  it('does not include unsupported marketplace insurance', () => {
+    expect(DEFAULT_TAX_SITUATIONS.some((s) => s.id === 'marketplace_insurance')).toBe(false);
+    expect(SITUATION_EXPLANATIONS.marketplace_insurance).toBeUndefined();
   });
 });

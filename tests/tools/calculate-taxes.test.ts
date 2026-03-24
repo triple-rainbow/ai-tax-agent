@@ -1,6 +1,36 @@
-import { describe, it, expect } from 'vitest';
-import { runCalculation, buildFilingStatus, normalizeProfile } from '../../src/tools/calculate-taxes.js';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+
+const { mockGetCurrentTaskInput } = vi.hoisted(() => ({
+  mockGetCurrentTaskInput: vi.fn(),
+}));
+
+vi.mock('@langchain/langgraph', async () => {
+  const actual = await vi.importActual('@langchain/langgraph');
+  return {
+    ...actual,
+    getCurrentTaskInput: mockGetCurrentTaskInput,
+  };
+});
+
+import {
+  buildFilingStatus,
+  calculateTaxesTool,
+  compareDeductionStrategies,
+  normalizeProfile,
+  runCalculation,
+} from '../../src/tools/calculate-taxes.js';
 import type { TaxpayerProfile } from '../../src/models/taxpayer-profile.js';
+
+const fakeConfig = { toolCall: { id: 'test-call-id' } } as any;
+
+function extractCommand(result: any): { filingStatus: any; workflowStatus: any; message: string } {
+  const update = result.update ?? result._update;
+  return {
+    filingStatus: update?.filingStatus,
+    workflowStatus: update?.workflowStatus,
+    message: update?.messages?.[0]?.content ?? '',
+  };
+}
 
 describe('calculateTaxes', () => {
   const minimalProfile: TaxpayerProfile = {
@@ -24,6 +54,10 @@ describe('calculateTaxes', () => {
     },
     deductions: { strategy: 'standard' },
   };
+
+  beforeEach(() => {
+    mockGetCurrentTaskInput.mockReturnValue({ taxpayerProfile: minimalProfile });
+  });
 
   it('produces a TaxResult with form 1040', () => {
     const result = runCalculation(minimalProfile);
@@ -57,6 +91,104 @@ describe('calculateTaxes', () => {
       value: 75000,
     });
     expect(status.form1040.find(l => l.line === '1040.line1')).toBeUndefined();
+  });
+
+  it('updates filing status in graph state when the tool runs', async () => {
+    const result = await calculateTaxesTool.invoke({}, fakeConfig);
+    const { filingStatus, workflowStatus, message } = extractCommand(result);
+    const parsed = JSON.parse(message);
+
+    expect(filingStatus.completionPct).toBeGreaterThan(0);
+    expect(parsed.filingStatus.completionPct).toBe(filingStatus.completionPct);
+    expect(parsed.applicableForms).toContain('1040');
+    expect(workflowStatus).toEqual({
+      finalSummaryShown: false,
+      awaitingPdfFillApproval: false,
+      pdfFillApproved: false,
+    });
+  });
+
+  it('compare mode returns deduction recommendation and comparison details', async () => {
+    const itemizedProfile: TaxpayerProfile = {
+      ...minimalProfile,
+      deductions: {
+        strategy: 'itemized',
+        itemized: {
+          mortgageInterest: 20000,
+          stateAndLocalTaxes: 10000,
+          charitableContributions: 5000,
+        },
+      },
+    };
+    mockGetCurrentTaskInput.mockReturnValue({ taxpayerProfile: itemizedProfile });
+
+    const result = await calculateTaxesTool.invoke({ mode: 'compareDeductions' }, fakeConfig);
+    const { message } = extractCommand(result);
+    const parsed = JSON.parse(message);
+
+    expect(parsed.recommendedDeductionStrategy).toBe('itemized');
+    expect(parsed.deductionComparison.standard.totalTax).toBeGreaterThan(0);
+    expect(parsed.deductionComparison.itemized.totalTax).toBeGreaterThan(0);
+    expect(parsed.deductionComparison.itemized.totalTax).toBeLessThan(parsed.deductionComparison.standard.totalTax);
+  });
+
+  it('prefers itemized when mortgage, charity, and SALT are all present together', async () => {
+    const traceLikeProfile: TaxpayerProfile = {
+      ...minimalProfile,
+      filingStatus: 'married-filing-jointly',
+      spouse: {
+        firstName: 'Jane',
+        lastName: 'Doe',
+        dateOfBirth: '1990-01-01',
+        address: { street: '123 Main', city: 'NYC', state: 'NY', zip: '10001' },
+      },
+      deductions: {
+        strategy: 'itemized',
+        itemized: {
+          mortgages: [{
+            lenderName: 'PNC bank',
+            mortgageInterestReceived: 28597.08,
+            outstandingPrincipal: 1006898.09,
+            originationDate: '2017-11-01',
+            isRefinance: true,
+            propertyAddress: '194 Athena Ct, Mountain View, CA 94043',
+            loanProceedsUsedToBuyBuildImprove: true,
+          }],
+          mortgageInterest: 28597.08,
+          charitableCash: 0,
+          charitableNonCash: 500,
+          charitableCarryover: 0,
+          charitableContributions: 500,
+          stateIncomeTax: 158642.67,
+          realEstateTaxes: 20495.1,
+          personalPropertyTax: 0,
+          stateAndLocalTaxes: 40000,
+        },
+      },
+    };
+
+    mockGetCurrentTaskInput.mockReturnValue({ taxpayerProfile: traceLikeProfile });
+    const result = await calculateTaxesTool.invoke({ mode: 'compareDeductions' }, fakeConfig);
+    const { message } = extractCommand(result);
+    const parsed = JSON.parse(message);
+
+    expect(parsed.deductionComparison.itemized.totalTax).toBeLessThan(parsed.deductionComparison.standard.totalTax);
+    expect(parsed.recommendedDeductionStrategy).toBe('itemized');
+  });
+
+  it('supports lightweight educator and student loan adjustments', () => {
+    const profileWithAdjustments: TaxpayerProfile = {
+      ...minimalProfile,
+      adjustments: {
+        educatorExpenses: 300,
+        studentLoanInterest: 2500,
+      },
+    };
+
+    const result = runCalculation(profileWithAdjustments);
+    const schedule1 = result.forms.find((form) => form.formId === 'schedule1');
+    expect(schedule1?.lineItems.find((item) => item.line === 'schedule1.line11')?.value).toBe(300);
+    expect(schedule1?.lineItems.find((item) => item.line === 'schedule1.line21')?.value).toBe(2500);
   });
 });
 
@@ -111,6 +243,21 @@ describe('normalizeProfile', () => {
     expect(profile.form8606?.taxpayer?.priorTraditionalIRABasis).toBe(12000);
   });
 
+  it('preserves lightweight adjustments during normalization', () => {
+    const profile = normalizeProfile({
+      filingStatus: 'single',
+      adjustments: {
+        educatorExpenses: 250,
+        studentLoanInterest: 1800,
+      },
+    });
+
+    expect(profile.adjustments).toEqual({
+      educatorExpenses: 250,
+      studentLoanInterest: 1800,
+    });
+  });
+
   it('does not crash when income is completely missing', () => {
     const profile = normalizeProfile({ filingStatus: 'single' });
 
@@ -140,5 +287,44 @@ describe('normalizeProfile', () => {
     const result = runCalculation(profile);
     expect(result.forms.some(f => f.formId === '1040')).toBe(true);
     expect(result.totalTax).toBeGreaterThan(0);
+  });
+});
+
+describe('compareDeductionStrategies', () => {
+  it('returns both strategies and a recommendation', () => {
+    const profile: TaxpayerProfile = {
+      taxYear: 2025,
+      filingStatus: 'single',
+      taxpayer: {
+        firstName: 'John',
+        lastName: 'Doe',
+        dateOfBirth: '1990-01-01',
+        address: { street: '123 Main', city: 'NYC', state: 'NY', zip: '10001' },
+      },
+      dependents: [],
+      income: {
+        wages: [{
+          employer: { name: 'Acme', ein: '12-3456789', address: '123 Main' },
+          employee: { name: 'John Doe', address: '456 Oak' },
+          wages: 75000, federalWithheld: 10000,
+          socialSecurityWages: 75000, socialSecurityTax: 4650,
+          medicareWages: 75000, medicareTax: 1087.50,
+        }],
+        interest: [], dividends: [], selfEmployment: [], capitalGains: [], otherIncome: [],
+      },
+      deductions: {
+        strategy: 'itemized',
+        itemized: {
+          mortgageInterest: 20000,
+          stateAndLocalTaxes: 10000,
+          charitableContributions: 5000,
+        },
+      },
+    };
+
+    const comparison = compareDeductionStrategies(profile);
+    expect(comparison.standard.strategy).toBe('standard');
+    expect(comparison.itemized.strategy).toBe('itemized');
+    expect(comparison.recommendedStrategy).toBe('itemized');
   });
 });

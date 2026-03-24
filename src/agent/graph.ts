@@ -15,6 +15,46 @@ import { showSituationChecklistTool } from '../tools/show-situation-checklist.js
 import { taxRulesTools } from '../tools/read-tax-rules.js';
 import { calculateLineTool } from '../tools/calculate-line.js';
 
+export const PDF_FILL_APPROVAL_PHRASE = 'APPROVE PDF FILL';
+
+export function extractMessageText(message: { content?: unknown } | undefined): string {
+  if (!message) return '';
+  if (typeof message.content === 'string') return message.content;
+  if (Array.isArray(message.content)) {
+    return message.content
+      .filter((part: any) => typeof part === 'string' || part?.type === 'text')
+      .map((part: any) => typeof part === 'string' ? part : part.text)
+      .join('');
+  }
+  return '';
+}
+
+export function assistantRequestedPdfFillApproval(text: string): boolean {
+  return text.toUpperCase().includes(PDF_FILL_APPROVAL_PHRASE);
+}
+
+export function userApprovedPdfFill(text: string): boolean {
+  return text.trim().toUpperCase() === PDF_FILL_APPROVAL_PHRASE;
+}
+
+export function computeHumanInputWorkflowUpdate(params: {
+  lastAssistantText: string;
+  finalSummaryShown: boolean;
+  awaitingPdfFillApproval: boolean;
+  pdfFillApproved: boolean;
+  userInput: string;
+}) {
+  const assistantRequestedApproval = assistantRequestedPdfFillApproval(params.lastAssistantText);
+  const awaitingPdfFillApproval = params.awaitingPdfFillApproval || assistantRequestedApproval;
+  const pdfFillApproved = awaitingPdfFillApproval && userApprovedPdfFill(params.userInput);
+
+  return {
+    finalSummaryShown: params.finalSummaryShown || assistantRequestedApproval,
+    awaitingPdfFillApproval: pdfFillApproved ? false : awaitingPdfFillApproval,
+    pdfFillApproved: pdfFillApproved ? true : (assistantRequestedApproval ? false : params.pdfFillApproved),
+  };
+}
+
 export function createTaxAgentGraph(model: BaseChatModel, workspacePath: string) {
   const parseDocumentTool = createParseDocumentTool(model, workspacePath);
 
@@ -64,14 +104,20 @@ export function createTaxAgentGraph(model: BaseChatModel, workspacePath: string)
 
   function humanInputNode(state: typeof AgentState.State) {
     const lastMessage = state.messages[state.messages.length - 1];
-    const content = typeof lastMessage.content === 'string'
-      ? lastMessage.content
-      : 'Please provide your input:';
+    const content = extractMessageText(lastMessage) || 'Please provide your input:';
 
     const userInput: string = interrupt(content);
+    const workflowUpdate = computeHumanInputWorkflowUpdate({
+      lastAssistantText: content,
+      finalSummaryShown: state.workflowStatus.finalSummaryShown,
+      awaitingPdfFillApproval: state.workflowStatus.awaitingPdfFillApproval,
+      pdfFillApproved: state.workflowStatus.pdfFillApproved,
+      userInput,
+    });
 
     return {
       messages: [{ role: 'human' as const, content: userInput }],
+      workflowStatus: workflowUpdate,
     };
   }
 

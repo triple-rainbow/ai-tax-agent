@@ -1,6 +1,7 @@
 import { tool } from '@langchain/core/tools';
 import { z } from 'zod';
-import { getCurrentTaskInput } from '@langchain/langgraph';
+import { Command, getCurrentTaskInput } from '@langchain/langgraph';
+import type { RunnableConfig } from '@langchain/core/runnables';
 import { calculateTaxReturn } from '../calculator/index.js';
 import type { TaxpayerProfile, Income, FilingStatus } from '../models/taxpayer-profile.js';
 import type { TaxResult } from '../models/tax-result.js';
@@ -47,6 +48,22 @@ function normalizeForm8606(raw: Record<string, any> | undefined) {
     };
   }
   return { taxpayer: raw };
+}
+
+export type DeductionStrategy = 'standard' | 'itemized';
+
+export interface DeductionComparisonSummary {
+  strategy: DeductionStrategy;
+  totalTax: number;
+  totalRefundOrOwed: number;
+  applicableForms: string[];
+  summary: string;
+}
+
+export interface DeductionComparisonResult {
+  standard: DeductionComparisonSummary;
+  itemized: DeductionComparisonSummary;
+  recommendedStrategy: DeductionStrategy;
 }
 
 /**
@@ -134,6 +151,7 @@ export function normalizeProfile(raw: Record<string, any>): TaxpayerProfile {
     deductions,
     estimatedPayments,
     educationExpenses: raw.educationExpenses,
+    adjustments: raw.adjustments,
     schedule1A: raw.schedule1A,
     form8606: normalizeForm8606(raw.form8606),
   } as TaxpayerProfile;
@@ -144,6 +162,53 @@ export function normalizeProfile(raw: Record<string, any>): TaxpayerProfile {
  */
 export function runCalculation(profile: TaxpayerProfile): TaxResult {
   return calculateTaxReturn(profile);
+}
+
+function withDeductionStrategy(profile: TaxpayerProfile, strategy: DeductionStrategy): TaxpayerProfile {
+  return {
+    ...profile,
+    deductions: strategy === 'standard'
+      ? { strategy: 'standard' }
+      : {
+          strategy: 'itemized',
+          itemized: profile.deductions.strategy === 'itemized' ? profile.deductions.itemized : {},
+        },
+  };
+}
+
+export function getApplicableForms(result: TaxResult): string[] {
+  return [...new Set(result.forms.map((form) => form.formId))];
+}
+
+function buildComparisonSummary(strategy: DeductionStrategy, result: TaxResult): DeductionComparisonSummary {
+  return {
+    strategy,
+    totalTax: result.totalTax,
+    totalRefundOrOwed: result.totalRefundOrOwed,
+    applicableForms: getApplicableForms(result),
+    summary: result.summary,
+  };
+}
+
+export function compareDeductionStrategies(profile: TaxpayerProfile): DeductionComparisonResult {
+  const standardResult = runCalculation(withDeductionStrategy(profile, 'standard'));
+  const itemizedResult = runCalculation(withDeductionStrategy(profile, 'itemized'));
+
+  const standard = buildComparisonSummary('standard', standardResult);
+  const itemized = buildComparisonSummary('itemized', itemizedResult);
+
+  let recommendedStrategy: DeductionStrategy = 'standard';
+  if (itemized.totalTax < standard.totalTax) {
+    recommendedStrategy = 'itemized';
+  } else if (itemized.totalTax === standard.totalTax && itemized.totalRefundOrOwed > standard.totalRefundOrOwed) {
+    recommendedStrategy = 'itemized';
+  }
+
+  return {
+    standard,
+    itemized,
+    recommendedStrategy,
+  };
 }
 
 /**
@@ -205,8 +270,29 @@ export function buildFilingStatus(result: TaxResult): FilingFormStatus {
   };
 }
 
+function buildCalculateTaxesResponse(params: {
+  profile: TaxpayerProfile;
+  result: TaxResult;
+  filingStatus: FilingFormStatus;
+  deductionComparison?: DeductionComparisonResult;
+  usedDeductionStrategy: DeductionStrategy;
+}) {
+  return {
+    summary: params.result.summary,
+    totalTax: params.result.totalTax,
+    totalWithheld: params.result.totalWithheld,
+    totalRefundOrOwed: params.result.totalRefundOrOwed,
+    filingStatus: params.filingStatus,
+    applicableForms: getApplicableForms(params.result),
+    usedDeductionStrategy: params.usedDeductionStrategy,
+    recommendedDeductionStrategy: params.deductionComparison?.recommendedStrategy ?? params.usedDeductionStrategy,
+    deductionComparison: params.deductionComparison,
+    currentProfileDeductionStrategy: params.profile.deductions.strategy,
+  };
+}
+
 export const calculateTaxesTool = tool(
-  async (): Promise<string> => {
+  async ({ mode = 'default', deductionStrategyOverride }, config: RunnableConfig) => {
     try {
       // Read the taxpayer profile from agent state (populated by updateProfile)
       const state = getCurrentTaskInput<{ taxpayerProfile: Partial<TaxpayerProfile> }>();
@@ -219,15 +305,37 @@ export const calculateTaxesTool = tool(
       }
 
       const profile = normalizeProfile(rawProfile as Record<string, any>);
-      const result = runCalculation(profile);
+      const comparison = mode === 'compareDeductions'
+        ? compareDeductionStrategies(profile)
+        : undefined;
+      const effectiveStrategy = deductionStrategyOverride
+        ?? comparison?.recommendedStrategy
+        ?? profile.deductions.strategy;
+      const effectiveProfile = withDeductionStrategy(profile, effectiveStrategy);
+      const result = runCalculation(effectiveProfile);
       const filingStatus = buildFilingStatus(result);
-
-      return JSON.stringify({
-        summary: result.summary,
-        totalTax: result.totalTax,
-        totalWithheld: result.totalWithheld,
-        totalRefundOrOwed: result.totalRefundOrOwed,
+      const response = buildCalculateTaxesResponse({
+        profile,
+        result,
         filingStatus,
+        deductionComparison: comparison,
+        usedDeductionStrategy: effectiveStrategy,
+      });
+
+      return new Command({
+        update: {
+          filingStatus,
+          workflowStatus: {
+            finalSummaryShown: false,
+            awaitingPdfFillApproval: false,
+            pdfFillApproved: false,
+          },
+          messages: [{
+            role: 'tool' as const,
+            content: JSON.stringify(response),
+            tool_call_id: (config as any).toolCall?.id,
+          }],
+        },
       });
     } catch (err: any) {
       return JSON.stringify({ error: `Tax calculation failed: ${err.message}` });
@@ -237,8 +345,11 @@ export const calculateTaxesTool = tool(
     name: 'calculateTaxes',
     description:
       'Run the deterministic tax calculator on the current TaxpayerProfile (from state). ' +
-      'No arguments needed — reads the profile built up by updateProfile calls. ' +
-      'Returns a JSON object with the tax summary, totals, and a FilingFormStatus tracking form completion.',
-    schema: z.object({}),
+      'Use compareDeductions mode to compare standard vs itemized deductions without mutating the profile. ' +
+      'Returns a JSON object with the tax summary, totals, applicable forms, recommendation, and a FilingFormStatus tracking form completion.',
+    schema: z.object({
+      mode: z.enum(['default', 'compareDeductions']).optional().describe('Use compareDeductions to compare standard and itemized deduction outcomes before choosing one.'),
+      deductionStrategyOverride: z.enum(['standard', 'itemized']).optional().describe('Optional deduction strategy to simulate for this calculation without changing the saved profile.'),
+    }),
   },
 );

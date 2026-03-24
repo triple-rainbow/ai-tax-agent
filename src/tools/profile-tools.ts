@@ -2,7 +2,7 @@ import { tool } from '@langchain/core/tools';
 import { z } from 'zod';
 import { Command, getCurrentTaskInput } from '@langchain/langgraph';
 import type { RunnableConfig } from '@langchain/core/runnables';
-import type { TaxpayerProfile, Income } from '../models/taxpayer-profile.js';
+import type { TaxpayerProfile, Income, ItemizedDeductions } from '../models/taxpayer-profile.js';
 import {
   AddressSchema,
   PersonInfoSchema,
@@ -41,6 +41,20 @@ function getProfile(): Partial<TaxpayerProfile> {
 function ensureIncome(profile: Partial<TaxpayerProfile>): Income {
   return profile.income ?? {
     wages: [], interest: [], dividends: [], selfEmployment: [], capitalGains: [], otherIncome: [],
+  };
+}
+
+function mergeItemizedDeductions(
+  profile: Partial<TaxpayerProfile>,
+  itemized: ItemizedDeductions,
+) {
+  const existing = profile.deductions?.strategy === 'itemized'
+    ? profile.deductions.itemized
+    : {};
+
+  return {
+    ...existing,
+    ...itemized,
   };
 }
 
@@ -240,9 +254,9 @@ export const add1098Tool = tool(
   },
   {
     name: 'add1098',
-    description: 'Add a Form 1098 mortgage interest statement to the taxpayer profile. Include Box 1 (interest), Box 2 (outstanding principal), and the loan origination date.',
+    description: 'Add a Form 1098 mortgage interest statement to the taxpayer profile. Include Box 1 (interest), Box 2 (outstanding principal), the loan origination date, and refinance history when relevant.',
     schema: z.object({
-      data: Mortgage1098DataSchema.describe('Form 1098 data with lender, interest, principal, origination date'),
+      data: Mortgage1098DataSchema.describe('Form 1098 data with lender, interest, principal, origination date, and optional refinance carryover details'),
     }),
   },
 );
@@ -335,7 +349,10 @@ export const setItemizedDeductionsTool = tool(
     const profile = getProfile();
     const updated = {
       ...profile,
-      deductions: { strategy: 'itemized' as const, itemized },
+      deductions: {
+        strategy: 'itemized' as const,
+        itemized: mergeItemizedDeductions(profile, itemized),
+      },
     };
     const parts: string[] = [];
     if (itemized.medicalExpenses) parts.push(`medical: $${itemized.medicalExpenses.toLocaleString()}`);

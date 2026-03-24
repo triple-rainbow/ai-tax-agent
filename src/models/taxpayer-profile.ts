@@ -169,6 +169,15 @@ export const Schedule1ADataSchema = z.object({
 
 export type Schedule1AData = z.infer<typeof Schedule1ADataSchema>;
 
+// --- Schedule 1 Adjustments ---
+
+export const AdjustmentsDataSchema = z.object({
+  educatorExpenses: z.number().optional(),
+  studentLoanInterest: z.number().optional(),
+});
+
+export type AdjustmentsData = z.infer<typeof AdjustmentsDataSchema>;
+
 // --- Taxpayer Profile ---
 
 export const TaxpayerProfileSchema = z.object({
@@ -181,6 +190,7 @@ export const TaxpayerProfileSchema = z.object({
   deductions: DeductionsSchema,
   estimatedPayments: EstimatedPaymentsSchema.optional(),
   educationExpenses: z.array(EducationExpenseSchema).optional(),
+  adjustments: AdjustmentsDataSchema.optional(),
   schedule1A: Schedule1ADataSchema.optional(),
   householdEmployees: z.array(HouseholdEmployeeSchema).optional(),
   hsa: HSADataSchema.optional(),

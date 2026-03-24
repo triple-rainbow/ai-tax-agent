@@ -741,6 +741,10 @@ Limit on loans taken out after December 15, 2017.
 
 For qualifying debt taken out after December 15, 2017, you can only deduct home mortgage interest on up to $750,000 ($375,000 if you are married filing separately) of that debt. If you also have qualifying debt subject to the $1,000,000 limitation discussed under Limit on loans taken out on or before December 15, 2017, earlier, the $750,000 limit for debt taken out after December 15, 2017, is reduced by the amount of your qualifying debt subject to the $1,000,000 limit. An exception exists for certain loans taken out after December 15, 2017, but before April 1, 2018. If the exception applies, your loan may be treated in the same manner as a loan taken out on or before December 15, 2017; see Pub. 936 for more information about this exception.
 
+Local agent note (repository guidance, not IRS text).
+
+For a refinance, do not assume the current refinance origination date alone controls the mortgage-interest debt limit. Under Pub. 936, refinanced acquisition debt remains acquisition debt only up to the unpaid principal balance of the old mortgage immediately before the refinance. If the old acquisition debt was incurred on or before December 15, 2017, the carried-over portion generally stays in the $1,000,000 limit bucket ($500,000 if married filing separately), even when the refinance itself closed after December 15, 2017. Ask clarifying questions for: the original acquisition loan origination date, the unpaid principal balance immediately before the refinance, and whether any excess or cash-out proceeds were used for anything other than buying, building, or substantially improving the home. Any excess not used for those purposes is not deductible as Schedule A home mortgage interest.
+
 See Pub. 936 to figure your deduction if you have loans taken out after October 13, 1987, that exceed $750,000 ($375,000 if you are married filing separately).
 
 Limit when loans exceed the fair market value of the home. 

@@ -22,6 +22,35 @@ export function mergeProfiles(
   next: Partial<TaxpayerProfile>,
 ): Partial<TaxpayerProfile> {
   const merged = { ...prev, ...next };
+  if (prev.deductions || next.deductions) {
+    if (prev.deductions?.strategy === 'itemized' || next.deductions?.strategy === 'itemized') {
+      const prevItemized = prev.deductions?.strategy === 'itemized' ? prev.deductions.itemized : {};
+      const nextItemized = next.deductions?.strategy === 'itemized' ? next.deductions.itemized : {};
+      merged.deductions = {
+        strategy: 'itemized',
+        itemized: {
+          ...prevItemized,
+          ...nextItemized,
+        },
+      };
+    } else if (next.deductions) {
+      merged.deductions = next.deductions;
+    } else if (prev.deductions) {
+      merged.deductions = prev.deductions;
+    }
+  }
+  if (prev.adjustments || next.adjustments) {
+    merged.adjustments = {
+      ...(prev.adjustments ?? {}),
+      ...(next.adjustments ?? {}),
+    };
+  }
+  if (prev.schedule1A || next.schedule1A) {
+    merged.schedule1A = {
+      ...(prev.schedule1A ?? {}),
+      ...(next.schedule1A ?? {}),
+    };
+  }
   if (prev.form8606 || next.form8606) {
     merged.form8606 = {
       ...(prev.form8606 ?? {}),
@@ -65,8 +94,22 @@ export interface FilingFormStatus {
   validationErrors: string[];
 }
 
+export interface WorkflowStatus {
+  finalSummaryShown: boolean;
+  awaitingPdfFillApproval: boolean;
+  pdfFillApproved: boolean;
+}
+
 export function createInitialFilingStatus(): FilingFormStatus {
   return { form1040: [], schedules: {}, completionPct: 0, validationErrors: [] };
+}
+
+export function createInitialWorkflowStatus(): WorkflowStatus {
+  return {
+    finalSummaryShown: false,
+    awaitingPdfFillApproval: false,
+    pdfFillApproved: false,
+  };
 }
 
 export interface TaxSituation {
@@ -88,7 +131,16 @@ export const DEFAULT_TAX_SITUATIONS: TaxSituation[] = [
   { id: 'estimated_payments', label: 'Estimated tax payments', selected: false },
   { id: 'child_care', label: 'Child care expenses', selected: false },
   { id: 'home_office', label: 'Home office (self-employed)', relatedSchedule: 'Schedule C', selected: false },
-  { id: 'marketplace_insurance', label: 'Health insurance via marketplace', selected: false },
+  { id: 'capital_gains', label: 'Capital gains / stock sales', relatedSchedule: 'Schedule D', selected: false },
+  { id: 'section1256', label: 'Section 1256 contracts', relatedSchedule: 'Form 6781', selected: false },
+  { id: 'digital_assets', label: 'Digital asset transactions', relatedSchedule: 'Form 8949', selected: false },
+  { id: 'depreciation', label: 'Business asset depreciation / Section 179', relatedSchedule: 'Form 4562', selected: false },
+  { id: 'se_health_insurance', label: 'Self-employed health insurance', relatedSchedule: 'Form 7206', selected: false },
+  { id: 'education', label: 'Education expenses / credits', relatedSchedule: 'Form 8863', selected: false },
+  { id: 'rental', label: 'Rental property income / expenses', relatedSchedule: 'Schedule E', selected: false },
+  { id: 'farm', label: 'Farm income / expenses', relatedSchedule: 'Schedule F', selected: false },
+  { id: 'household_employee', label: 'Household employee / nanny taxes', relatedSchedule: 'Schedule H', selected: false },
+  { id: 'schedule1a', label: 'Special 2025 Schedule 1-A deductions', relatedSchedule: 'Schedule 1-A', selected: false },
 ];
 
 export function isComplete(filingStatus: FilingFormStatus, pdfFilled: boolean): boolean {
@@ -111,6 +163,10 @@ export const AgentState = Annotation.Root({
   }),
   taxSituations: Annotation<TaxSituation[]>({
     default: () => [...DEFAULT_TAX_SITUATIONS],
+    reducer: (_prev, next) => next,
+  }),
+  workflowStatus: Annotation<WorkflowStatus>({
+    default: createInitialWorkflowStatus,
     reducer: (_prev, next) => next,
   }),
   pdfFilled: Annotation<boolean>({

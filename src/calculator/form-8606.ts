@@ -50,6 +50,12 @@ function sumTraditionalIRADistributions(distributions: Distribution1099RData[]):
     .reduce((sum, d) => sum + d.grossDistribution, 0);
 }
 
+function sumAllTraditionalIRADistributions(distributions: Distribution1099RData[]): number {
+  return distributions
+    .filter(d => d.iraType !== 'roth')
+    .reduce((sum, d) => sum + d.grossDistribution, 0);
+}
+
 function sumTraditionalToRothConversions(distributions: Distribution1099RData[]): number {
   return distributions
     .filter(d => d.convertedToRoth)
@@ -72,6 +78,32 @@ function hasForm8606Activity(
   return iraDistributions.some(d => d.convertedToRoth || d.iraType === 'roth');
 }
 
+function amountsMatch(left: number, right: number, tolerance = 0.01): boolean {
+  return Math.abs(left - right) <= tolerance;
+}
+
+function resolveTraditionalIRALine7And8(
+  data: Form8606Data | undefined,
+  iraDistributions: Distribution1099RData[],
+): { line7: number; line8: number } {
+  const totalTraditionalGross = sumAllTraditionalIRADistributions(iraDistributions);
+  const line8 = data?.traditionalToRothConversions ?? sumTraditionalToRothConversions(iraDistributions);
+  let line7 = data?.traditionalIRADistributions ?? sumTraditionalIRADistributions(iraDistributions);
+
+  // IRS line 7 excludes amounts converted to Roth. If the override matches the raw 1099-R
+  // gross total from traditional IRAs, treat it as a pre-exclusion total and back out line 8.
+  if (
+    data?.traditionalIRADistributions !== undefined &&
+    line8 > 0 &&
+    totalTraditionalGross > 0 &&
+    amountsMatch(data.traditionalIRADistributions, totalTraditionalGross)
+  ) {
+    line7 = Math.max(0, data.traditionalIRADistributions - line8);
+  }
+
+  return { line7, line8 };
+}
+
 function calculateSingleForm8606(
   data: Form8606Data | undefined,
   owner: Form8606Owner,
@@ -89,8 +121,7 @@ function calculateSingleForm8606(
   const line4 = data?.postYearEndTraditionalContributions ?? 0;
   const line5 = Math.max(0, line3 - line4);
   const line6 = data?.yearEndTraditionalIRAValue ?? 0;
-  const line7 = data?.traditionalIRADistributions ?? sumTraditionalIRADistributions(iraDistributions);
-  const line8 = data?.traditionalToRothConversions ?? sumTraditionalToRothConversions(iraDistributions);
+  const { line7, line8 } = resolveTraditionalIRALine7And8(data, iraDistributions);
   const line9 = line6 + line7 + line8;
   const line10 = line9 > 0 ? Math.min(1, line5 / line9) : 0;
   const line11 = line8 * line10;

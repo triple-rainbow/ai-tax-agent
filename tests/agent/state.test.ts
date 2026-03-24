@@ -3,6 +3,7 @@ import {
   type FilingFormStatus,
   DEFAULT_TAX_SITUATIONS,
   createInitialFilingStatus,
+  createInitialWorkflowStatus,
   isComplete,
   mergeProfiles,
 } from '../../src/agent/state.js';
@@ -17,7 +18,7 @@ describe('TaxSituation', () => {
     }
   });
 
-  it('includes all 12 required situation IDs', () => {
+  it('includes the implemented-only situation IDs', () => {
     const ids = DEFAULT_TAX_SITUATIONS.map(s => s.id);
     expect(ids).toContain('mortgage');
     expect(ids).toContain('donations');
@@ -30,7 +31,17 @@ describe('TaxSituation', () => {
     expect(ids).toContain('estimated_payments');
     expect(ids).toContain('child_care');
     expect(ids).toContain('home_office');
-    expect(ids).toContain('marketplace_insurance');
+    expect(ids).toContain('capital_gains');
+    expect(ids).toContain('section1256');
+    expect(ids).toContain('digital_assets');
+    expect(ids).toContain('depreciation');
+    expect(ids).toContain('se_health_insurance');
+    expect(ids).toContain('education');
+    expect(ids).toContain('rental');
+    expect(ids).toContain('farm');
+    expect(ids).toContain('household_employee');
+    expect(ids).toContain('schedule1a');
+    expect(ids).not.toContain('marketplace_insurance');
   });
 });
 
@@ -39,6 +50,16 @@ describe('FilingFormStatus', () => {
     const status = createInitialFilingStatus();
     expect(status.completionPct).toBe(0);
     expect(status.validationErrors).toEqual([]);
+  });
+});
+
+describe('WorkflowStatus', () => {
+  it('createInitialWorkflowStatus starts with approval flow disabled', () => {
+    expect(createInitialWorkflowStatus()).toEqual({
+      finalSummaryShown: false,
+      awaitingPdfFillApproval: false,
+      pdfFillApproved: false,
+    });
   });
 });
 
@@ -181,5 +202,52 @@ describe('mergeProfiles', () => {
     const result = mergeProfiles(prev, next);
     expect(result.form8606?.taxpayer?.nondeductibleTraditionalContributions).toBe(7000);
     expect(result.form8606?.spouse?.nondeductibleTraditionalContributions).toBe(5000);
+  });
+
+  it('merges adjustments without overwriting sibling fields', () => {
+    const prev: Partial<TaxpayerProfile> = {
+      adjustments: { educatorExpenses: 250 },
+    };
+    const next: Partial<TaxpayerProfile> = {
+      adjustments: { studentLoanInterest: 1800 },
+    };
+    const result = mergeProfiles(prev, next);
+    expect(result.adjustments).toEqual({
+      educatorExpenses: 250,
+      studentLoanInterest: 1800,
+    });
+  });
+
+  it('merges itemized deduction fields without dropping earlier entries', () => {
+    const prev: Partial<TaxpayerProfile> = {
+      deductions: {
+        strategy: 'itemized',
+        itemized: {
+          mortgageInterest: 28597.08,
+          charitableContributions: 500,
+        },
+      },
+    };
+    const next: Partial<TaxpayerProfile> = {
+      deductions: {
+        strategy: 'itemized',
+        itemized: {
+          stateIncomeTax: 158642.67,
+          realEstateTaxes: 20495.1,
+          stateAndLocalTaxes: 40000,
+        },
+      },
+    };
+    const result = mergeProfiles(prev, next);
+    expect(result.deductions).toEqual({
+      strategy: 'itemized',
+      itemized: {
+        mortgageInterest: 28597.08,
+        charitableContributions: 500,
+        stateIncomeTax: 158642.67,
+        realEstateTaxes: 20495.1,
+        stateAndLocalTaxes: 40000,
+      },
+    });
   });
 });

@@ -137,6 +137,8 @@ export const Mortgage1098DataSchema = z.object({
   originationDate: z.string(),             // To determine $750K vs $1M limit
   mortgagePoints: z.number().optional(),   // Box 6
   isRefinance: z.boolean().optional(),
+  refinancedFromOriginationDate: z.string().optional(), // Original acquisition debt date when current loan is a refinance
+  refinancedFromOutstandingPrincipal: z.number().optional(), // Old loan payoff balance immediately before refinance
   propertyAddress: z.string().optional(),
   loanProceedsUsedToBuyBuildImprove: z.boolean().optional(), // For line 8 checkbox
   rawBoxes: z.object({}).catchall(z.string()).optional(),

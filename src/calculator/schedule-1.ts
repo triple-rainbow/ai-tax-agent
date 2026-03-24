@@ -16,6 +16,8 @@ interface Schedule1Deps {
  */
 export function calculateSchedule1(profile: TaxpayerProfile, deps: Schedule1Deps): FormResult {
   const items = [];
+  const educatorExpenses = Math.min(profile.adjustments?.educatorExpenses ?? 0, 300);
+  const studentLoanInterest = Math.min(profile.adjustments?.studentLoanInterest ?? 0, 2500);
 
   // --- Part I: Additional Income ---
 
@@ -56,6 +58,9 @@ export function calculateSchedule1(profile: TaxpayerProfile, deps: Schedule1Deps
 
   // Line 15: Deductible half of self-employment tax
   let seTaxDeduction = 0;
+  if (educatorExpenses > 0) {
+    items.push(lineItem('schedule1.line11', educatorExpenses, 'Educator expenses'));
+  }
   if (schedCNetProfit > 0) {
     // Compute SE tax inline for the deduction (same as Schedule SE)
     const seBase = schedCNetProfit * 0.9235;
@@ -74,9 +79,13 @@ export function calculateSchedule1(profile: TaxpayerProfile, deps: Schedule1Deps
     items.push(lineItem('schedule1.line17', seHealthDeduction, 'Self-employed health insurance deduction', ['form7206.line14']));
   }
 
+  if (studentLoanInterest > 0) {
+    items.push(lineItem('schedule1.line21', studentLoanInterest, 'Student loan interest deduction'));
+  }
+
   // Line 26: Total adjustments
-  const totalAdjustments = seTaxDeduction + seHealthDeduction;
-  items.push(lineItem('schedule1.line26', totalAdjustments, 'Total adjustments to income', ['schedule1.line15', 'schedule1.line17']));
+  const totalAdjustments = educatorExpenses + seTaxDeduction + seHealthDeduction + studentLoanInterest;
+  items.push(lineItem('schedule1.line26', totalAdjustments, 'Total adjustments to income', ['schedule1.line11', 'schedule1.line15', 'schedule1.line17', 'schedule1.line21']));
 
   return { formId: 'schedule1', lineItems: items };
 }

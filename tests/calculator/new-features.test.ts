@@ -308,6 +308,71 @@ describe('IRA and Pension distributions', () => {
     expect(forms.find(f => f.owner === 'spouse')?.lineItems.find(l => l.line === 'form8606.line16')?.value).toBe(5000);
   });
 
+  it('backs Roth conversions out of a trace-style line 7 override when the override matches raw 1099-R gross', () => {
+    const profile = makeProfile({
+      filingStatus: 'married-filing-jointly',
+      spouse: { firstName: 'Yingzhe', lastName: 'Li', ssn: '987-65-4321', dateOfBirth: '1991-02-02', address: { street: '123 Main', city: 'Anytown', state: 'CA', zip: '90210' } },
+      taxpayer: { firstName: 'Jiaxin', lastName: 'Zhang', ssn: '123-45-6789', dateOfBirth: '1990-01-01', address: { street: '123 Main', city: 'Anytown', state: 'CA', zip: '90210' } },
+      income: {
+        wages: [],
+        interest: [],
+        dividends: [],
+        selfEmployment: [],
+        capitalGains: [],
+        otherIncome: [],
+        iraDistributions: [
+          {
+            payerName: 'Fidelity',
+            recipientName: 'Jiaxin Zhang',
+            grossDistribution: 6997.92,
+            taxableAmountNotDetermined: true,
+            isIRA: true,
+            iraType: 'traditional',
+          },
+          {
+            payerName: 'Fidelity',
+            recipientName: 'Yingzhe Li',
+            grossDistribution: 7000,
+            taxableAmountNotDetermined: true,
+            isIRA: true,
+            iraType: 'traditional',
+          },
+        ],
+      },
+      form8606: {
+        taxpayer: {
+          nondeductibleTraditionalContributions: 7000,
+          priorTraditionalIRABasis: 0,
+          yearEndTraditionalIRAValue: 0,
+          traditionalIRADistributions: 6997.92,
+          traditionalToRothConversions: 6997.92,
+        },
+        spouse: {
+          nondeductibleTraditionalContributions: 7000,
+          priorTraditionalIRABasis: 0,
+          yearEndTraditionalIRAValue: 0,
+          traditionalIRADistributions: 7000,
+          traditionalToRothConversions: 7000,
+        },
+      },
+    });
+
+    const forms = calculateForm8606Forms(profile);
+    const taxpayerForm = forms.find(f => f.owner === 'taxpayer')!;
+    const spouseForm = forms.find(f => f.owner === 'spouse')!;
+
+    expect(taxpayerForm.lineItems.find(l => l.line === 'form8606.line7')?.value).toBe(0);
+    expect(spouseForm.lineItems.find(l => l.line === 'form8606.line7')?.value).toBe(0);
+    expect(taxpayerForm.lineItems.find(l => l.line === 'form8606.line18')?.value).toBe(0);
+    expect(spouseForm.lineItems.find(l => l.line === 'form8606.line18')?.value).toBe(0);
+    expect(taxpayerForm.lineItems.find(l => l.line === 'form8606.line14')?.value).toBeCloseTo(2.08, 2);
+
+    const result = calculateTaxReturn(profile);
+    const form1040 = result.forms.find(f => f.formId === '1040')!;
+    expect(form1040.lineItems.find(l => l.line === '1040.line4a')?.value).toBeCloseTo(13997.92, 2);
+    expect(form1040.lineItems.find(l => l.line === '1040.line4b')?.value).toBe(0);
+  });
+
   it('still includes plain taxable IRA distributions for the spouse when only the taxpayer needs Form 8606', () => {
     const profile = makeProfile({
       filingStatus: 'married-filing-jointly',

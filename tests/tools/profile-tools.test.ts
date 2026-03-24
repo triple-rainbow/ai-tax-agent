@@ -267,6 +267,44 @@ describe('setItemizedDeductionsTool', () => {
     expect(message).toContain('SALT');
     expect(message).toContain('charity');
   });
+
+  it('merges new itemized deduction fields with previously saved ones', async () => {
+    mockGetCurrentTaskInput.mockReturnValue({
+      taxpayerProfile: {
+        deductions: {
+          strategy: 'itemized',
+          itemized: {
+            mortgages: [{
+              lenderName: 'PNC bank',
+              mortgageInterestReceived: 28597.08,
+              outstandingPrincipal: 1006898.09,
+              originationDate: '2017-11-01',
+            }],
+            mortgageInterest: 28597.08,
+            charitableCash: 0,
+            charitableNonCash: 500,
+            charitableCarryover: 0,
+            charitableContributions: 500,
+          },
+        },
+      },
+    });
+
+    const result = await setItemizedDeductionsTool.invoke({
+      itemized: {
+        stateIncomeTax: 158642.67,
+        realEstateTaxes: 20495.1,
+        personalPropertyTax: 0,
+        stateAndLocalTaxes: 40000,
+      },
+    }, fakeConfig);
+
+    const { taxpayerProfile } = extractCommand(result);
+    expect(taxpayerProfile.deductions.itemized.mortgageInterest).toBe(28597.08);
+    expect(taxpayerProfile.deductions.itemized.charitableContributions).toBe(500);
+    expect(taxpayerProfile.deductions.itemized.stateIncomeTax).toBe(158642.67);
+    expect(taxpayerProfile.deductions.itemized.realEstateTaxes).toBe(20495.1);
+  });
 });
 
 // ---------------------------------------------------------------------------
