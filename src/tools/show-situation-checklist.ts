@@ -60,6 +60,7 @@ export const showSituationChecklistTool = tool(
     return new Command({
       update: {
         taxSituations: updated,
+        conversationPhase: 'filing' as const,
         messages: [{
           role: 'tool' as const,
           content: `Tax situations updated. Selected: ${selectedLabels.join(', ') || 'none'}.`,

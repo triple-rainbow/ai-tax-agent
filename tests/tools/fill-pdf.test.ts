@@ -21,11 +21,12 @@ import { canFillPdf, fillPDFTool } from '../../src/tools/fill-pdf.js';
 
 const fakeConfig = { toolCall: { id: 'test-call-id' } } as any;
 
-function extractCommand(result: any): { pdfFilled: boolean; workflowStatus: any; message: string } {
+function extractCommand(result: any): { pdfFilled: boolean; workflowStatus: any; conversationPhase: any; message: string } {
   const update = result.update ?? result._update;
   return {
     pdfFilled: update?.pdfFilled,
     workflowStatus: update?.workflowStatus,
+    conversationPhase: update?.conversationPhase,
     message: update?.messages?.[0]?.content ?? '',
   };
 }
@@ -97,11 +98,12 @@ describe('fillPDFTool', () => {
     });
 
     const result = await fillPDFTool.invoke({ workspacePath: '/workspace' }, fakeConfig);
-    const { pdfFilled, workflowStatus, message } = extractCommand(result);
+    const { pdfFilled, workflowStatus, conversationPhase, message } = extractCommand(result);
     const parsed = JSON.parse(message);
 
     expect(pdfFilled).toBe(true);
     expect(parsed.outputDir).toBe('/tmp/output');
+    expect(conversationPhase).toBe('post_fill_qa');
     expect(workflowStatus).toEqual({
       finalSummaryShown: true,
       awaitingPdfFillApproval: false,

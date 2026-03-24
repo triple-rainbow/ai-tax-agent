@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   type FilingFormStatus,
   DEFAULT_TAX_SITUATIONS,
+  createInitialConversationPhase,
   createInitialFilingStatus,
   createInitialWorkflowStatus,
   isComplete,
@@ -60,6 +61,12 @@ describe('WorkflowStatus', () => {
       awaitingPdfFillApproval: false,
       pdfFillApproved: false,
     });
+  });
+});
+
+describe('ConversationPhase', () => {
+  it('starts in intake phase', () => {
+    expect(createInitialConversationPhase()).toBe('intake');
   });
 });
 

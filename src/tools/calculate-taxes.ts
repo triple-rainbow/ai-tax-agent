@@ -325,6 +325,7 @@ export const calculateTaxesTool = tool(
       return new Command({
         update: {
           filingStatus,
+          conversationPhase: 'filing' as const,
           workflowStatus: {
             finalSummaryShown: false,
             awaitingPdfFillApproval: false,

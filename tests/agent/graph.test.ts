@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   PDF_FILL_APPROVAL_PHRASE,
   assistantRequestedPdfFillApproval,
+  computeConversationPhaseTransition,
   computeHumanInputWorkflowUpdate,
   createTaxAgentGraph,
   userApprovedPdfFill,
@@ -62,5 +63,23 @@ describe('PDF approval helpers', () => {
       awaitingPdfFillApproval: true,
       pdfFillApproved: false,
     });
+  });
+
+  it('moves into awaiting approval phase when the assistant requests PDF approval', () => {
+    expect(computeConversationPhaseTransition({
+      currentPhase: 'filing',
+      lastAssistantText: `Reply with ${PDF_FILL_APPROVAL_PHRASE} to generate the PDFs.`,
+      awaitingPdfFillApproval: true,
+      pdfFillApproved: false,
+    })).toBe('awaiting_pdf_fill_approval');
+  });
+
+  it('preserves post-fill QA phase for follow-up questions', () => {
+    expect(computeConversationPhaseTransition({
+      currentPhase: 'post_fill_qa',
+      lastAssistantText: 'What would you like to review next?',
+      awaitingPdfFillApproval: false,
+      pdfFillApproved: true,
+    })).toBe('post_fill_qa');
   });
 });

@@ -23,11 +23,12 @@ import type { TaxpayerProfile } from '../../src/models/taxpayer-profile.js';
 
 const fakeConfig = { toolCall: { id: 'test-call-id' } } as any;
 
-function extractCommand(result: any): { filingStatus: any; workflowStatus: any; message: string } {
+function extractCommand(result: any): { filingStatus: any; workflowStatus: any; conversationPhase: any; message: string } {
   const update = result.update ?? result._update;
   return {
     filingStatus: update?.filingStatus,
     workflowStatus: update?.workflowStatus,
+    conversationPhase: update?.conversationPhase,
     message: update?.messages?.[0]?.content ?? '',
   };
 }
@@ -95,12 +96,13 @@ describe('calculateTaxes', () => {
 
   it('updates filing status in graph state when the tool runs', async () => {
     const result = await calculateTaxesTool.invoke({}, fakeConfig);
-    const { filingStatus, workflowStatus, message } = extractCommand(result);
+    const { filingStatus, workflowStatus, conversationPhase, message } = extractCommand(result);
     const parsed = JSON.parse(message);
 
     expect(filingStatus.completionPct).toBeGreaterThan(0);
     expect(parsed.filingStatus.completionPct).toBe(filingStatus.completionPct);
     expect(parsed.applicableForms).toContain('1040');
+    expect(conversationPhase).toBe('filing');
     expect(workflowStatus).toEqual({
       finalSummaryShown: false,
       awaitingPdfFillApproval: false,

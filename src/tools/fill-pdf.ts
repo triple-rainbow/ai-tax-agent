@@ -39,6 +39,7 @@ export const fillPDFTool = tool(
       return new Command({
         update: {
           pdfFilled: true,
+          conversationPhase: 'post_fill_qa' as const,
           workflowStatus: {
             finalSummaryShown: true,
             awaitingPdfFillApproval: false,

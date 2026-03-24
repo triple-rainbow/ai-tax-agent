@@ -1,8 +1,8 @@
-import { StateGraph, START, END, MemorySaver, interrupt } from '@langchain/langgraph';
+import { StateGraph, START, MemorySaver, interrupt } from '@langchain/langgraph';
 import { ToolNode } from '@langchain/langgraph/prebuilt';
 import { AIMessage } from '@langchain/core/messages';
 import type { BaseChatModel } from '@langchain/core/language_models/chat_models';
-import { AgentState, isComplete } from './state.js';
+import { AgentState, type ConversationPhase } from './state.js';
 import { buildSystemPrompt } from './system-prompt.js';
 import { scanDocumentsTool } from '../tools/scan-documents.js';
 import { createParseDocumentTool } from '../tools/parse-document.js';
@@ -53,6 +53,27 @@ export function computeHumanInputWorkflowUpdate(params: {
     awaitingPdfFillApproval: pdfFillApproved ? false : awaitingPdfFillApproval,
     pdfFillApproved: pdfFillApproved ? true : (assistantRequestedApproval ? false : params.pdfFillApproved),
   };
+}
+
+export function computeConversationPhaseTransition(params: {
+  currentPhase: ConversationPhase;
+  lastAssistantText: string;
+  awaitingPdfFillApproval: boolean;
+  pdfFillApproved: boolean;
+}): ConversationPhase {
+  if (assistantRequestedPdfFillApproval(params.lastAssistantText)) {
+    return 'awaiting_pdf_fill_approval';
+  }
+
+  if (params.currentPhase === 'awaiting_pdf_fill_approval') {
+    return 'awaiting_pdf_fill_approval';
+  }
+
+  if (params.currentPhase === 'post_fill_qa') {
+    return 'post_fill_qa';
+  }
+
+  return params.currentPhase;
 }
 
 export function createTaxAgentGraph(model: BaseChatModel, workspacePath: string) {
@@ -114,24 +135,26 @@ export function createTaxAgentGraph(model: BaseChatModel, workspacePath: string)
       pdfFillApproved: state.workflowStatus.pdfFillApproved,
       userInput,
     });
+    const conversationPhase = computeConversationPhaseTransition({
+      currentPhase: state.conversationPhase,
+      lastAssistantText: content,
+      awaitingPdfFillApproval: workflowUpdate.awaitingPdfFillApproval,
+      pdfFillApproved: workflowUpdate.pdfFillApproved,
+    });
 
     return {
       messages: [{ role: 'human' as const, content: userInput }],
       workflowStatus: workflowUpdate,
+      conversationPhase,
     };
   }
 
-  function routeAgent(state: typeof AgentState.State): 'tools' | 'humanInput' | '__end__' {
+  function routeAgent(state: typeof AgentState.State): 'tools' | 'humanInput' {
     const lastMessage = state.messages[state.messages.length - 1];
 
     // Check for tool calls
     if (lastMessage && (lastMessage as AIMessage).tool_calls?.length) {
       return 'tools';
-    }
-
-    // Check completion criteria
-    if (isComplete(state.filingStatus, state.pdfFilled)) {
-      return '__end__';
     }
 
     // Agent wants to talk to user
@@ -146,7 +169,6 @@ export function createTaxAgentGraph(model: BaseChatModel, workspacePath: string)
     .addConditionalEdges('agent', routeAgent, {
       tools: 'tools',
       humanInput: 'humanInput',
-      __end__: END,
     })
     .addEdge('tools', 'agent')
     .addEdge('humanInput', 'agent');

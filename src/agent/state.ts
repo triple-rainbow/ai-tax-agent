@@ -135,6 +135,12 @@ export interface WorkflowStatus {
   pdfFillApproved: boolean;
 }
 
+export type ConversationPhase =
+  | 'intake'
+  | 'filing'
+  | 'awaiting_pdf_fill_approval'
+  | 'post_fill_qa';
+
 export function createInitialFilingStatus(): FilingFormStatus {
   return { form1040: [], schedules: {}, completionPct: 0, validationErrors: [] };
 }
@@ -145,6 +151,10 @@ export function createInitialWorkflowStatus(): WorkflowStatus {
     awaitingPdfFillApproval: false,
     pdfFillApproved: false,
   };
+}
+
+export function createInitialConversationPhase(): ConversationPhase {
+  return 'intake';
 }
 
 export interface TaxSituation {
@@ -202,6 +212,10 @@ export const AgentState = Annotation.Root({
   }),
   workflowStatus: Annotation<WorkflowStatus>({
     default: createInitialWorkflowStatus,
+    reducer: (_prev, next) => next,
+  }),
+  conversationPhase: Annotation<ConversationPhase>({
+    default: createInitialConversationPhase,
     reducer: (_prev, next) => next,
   }),
   pdfFilled: Annotation<boolean>({
