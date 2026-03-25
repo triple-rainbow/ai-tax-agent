@@ -11,6 +11,8 @@
     "start": "tsx src/index.ts",
     "build": "tsc",
     "test": "vitest run",
+    "test:ci": "npm run build && npm test",
+    "test:integration": "vitest run tests/integration",
     "test:watch": "vitest"
   },
   "keywords": [],
