@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { Command, getCurrentTaskInput } from '@langchain/langgraph';
 import type { RunnableConfig } from '@langchain/core/runnables';
 import { calculateTaxReturn } from '../calculator/index.js';
+import { analyzeForm2210 } from '../calculator/form-2210.js';
 import type { TaxpayerProfile, Income, FilingStatus } from '../models/taxpayer-profile.js';
 import type { TaxResult } from '../models/tax-result.js';
 import type { FilingFormStatus, LineStatus } from '../agent/state.js';
@@ -64,6 +65,15 @@ export interface DeductionComparisonResult {
   standard: DeductionComparisonSummary;
   itemized: DeductionComparisonSummary;
   recommendedStrategy: DeductionStrategy;
+}
+
+export interface EstimatedTaxPenaltyAnalysis {
+  status: 'no_follow_up_needed' | 'needs_estimated_payments' | 'needs_prior_year_info' | 'computed';
+  currentYearTaxShown: number;
+  currentYearSafeHarborTarget: number;
+  recordedTimelyPayments: number;
+  estimatedTaxPenalty: number;
+  guidance: string;
 }
 
 /**
@@ -193,6 +203,107 @@ export function getApplicableForms(result: TaxResult): string[] {
   return [...new Set(result.forms.map((form) => form.formId))];
 }
 
+function getResultLine(result: TaxResult, formId: string, line: string): number {
+  return result.forms.find((form) => form.formId === formId)?.lineItems.find((item) => item.line === line)?.value ?? 0;
+}
+
+function hasRecordedEstimatedPayments(profile: TaxpayerProfile): boolean {
+  const est = profile.estimatedPayments;
+  if (!est) return false;
+  return est.q1 != null
+    || est.q2 != null
+    || est.q3 != null
+    || est.q4 != null
+    || est.priorYearOverpayment != null;
+}
+
+function hasSufficientPriorYearPenaltyInfo(profile: TaxpayerProfile): boolean {
+  const est = profile.estimatedPayments;
+  if (!est) return false;
+  if (est.priorYearReturnWasFullYear === false) return true;
+  if (est.priorYearReturnWasFullYear !== true) return false;
+  if (est.priorYearTax == null) return false;
+  if (est.priorYearTax === 0) return true;
+  return est.priorYearAGI != null;
+}
+
+export function buildEstimatedTaxPenaltyAnalysis(
+  profile: TaxpayerProfile,
+  result: TaxResult,
+): EstimatedTaxPenaltyAnalysis {
+  const line22 = getResultLine(result, '1040', '1040.line22');
+  const line23 = getResultLine(result, '1040', '1040.line23');
+  const line25d = getResultLine(result, '1040', '1040.line25d');
+  const line32 = getResultLine(result, '1040', '1040.line32');
+  const form2210Analysis = analyzeForm2210(profile, {
+    currentYearTaxAfterCredits: line22,
+    otherTaxes: line23,
+    otherPaymentsAndRefundableCredits: line32,
+    totalWithheld: line25d,
+  });
+  const currentYearTaxShown = form2210Analysis.line4;
+  const currentYearSafeHarborTarget = form2210Analysis.line5;
+  const est = profile.estimatedPayments ?? {};
+  const recordedEstimatedPayments = (est.q1 ?? 0) + (est.q2 ?? 0) + (est.q3 ?? 0) + (est.q4 ?? 0) + (est.priorYearOverpayment ?? 0);
+  const recordedTimelyPayments = Math.round((line25d + recordedEstimatedPayments) * 100) / 100;
+  const estimatedTaxPenalty = getResultLine(result, '1040', '1040.line38');
+
+  if (form2210Analysis.noPenaltyReason || recordedTimelyPayments >= currentYearSafeHarborTarget) {
+    return {
+      status: 'no_follow_up_needed',
+      currentYearTaxShown,
+      currentYearSafeHarborTarget,
+      recordedTimelyPayments,
+      estimatedTaxPenalty,
+      guidance: 'No additional estimated tax penalty follow-up is needed because the current Form 2210 thresholds or safe-harbor checks do not indicate a penalty.',
+    };
+  }
+
+  if (!hasRecordedEstimatedPayments(profile)) {
+    return {
+      status: 'needs_estimated_payments',
+      currentYearTaxShown,
+      currentYearSafeHarborTarget,
+      recordedTimelyPayments,
+      estimatedTaxPenalty,
+      guidance: 'Current-year safe harbor is not met from withholding alone. Ask whether the user made quarterly federal estimated tax payments or applied a prior-year overpayment before asking prior-year safe-harbor questions.',
+    };
+  }
+
+  if (!form2210Analysis.hasSufficientPriorYearInfo && !hasSufficientPriorYearPenaltyInfo(profile)) {
+    return {
+      status: 'needs_prior_year_info',
+      currentYearTaxShown,
+      currentYearSafeHarborTarget,
+      recordedTimelyPayments,
+      estimatedTaxPenalty,
+      guidance: 'Current-year safe harbor is still not met. Ask next for prior-year total tax, whether prior-year AGI exceeded the safe-harbor threshold, and whether the prior-year return covered a full 12-month year.',
+    };
+  }
+
+  if (estimatedTaxPenalty > 0 || getApplicableForms(result).includes('form2210')) {
+    return {
+      status: 'computed',
+      currentYearTaxShown,
+      currentYearSafeHarborTarget,
+      recordedTimelyPayments,
+      estimatedTaxPenalty,
+      guidance: estimatedTaxPenalty > 0
+        ? 'The estimated tax penalty has been computed from the available data.'
+        : 'The estimated tax penalty check is complete and no additional follow-up is needed.',
+    };
+  }
+
+  return {
+    status: 'no_follow_up_needed',
+    currentYearTaxShown,
+    currentYearSafeHarborTarget,
+    recordedTimelyPayments,
+    estimatedTaxPenalty,
+    guidance: 'The estimated tax penalty check is complete and no additional follow-up is needed.',
+  };
+}
+
 function buildComparisonSummary(strategy: DeductionStrategy, result: TaxResult): DeductionComparisonSummary {
   return {
     strategy,
@@ -301,6 +412,7 @@ function buildCalculateTaxesResponse(params: {
     recommendedDeductionStrategy: params.deductionComparison?.recommendedStrategy ?? params.usedDeductionStrategy,
     deductionComparison: params.deductionComparison,
     currentProfileDeductionStrategy: params.profile.deductions.strategy,
+    estimatedTaxPenaltyAnalysis: buildEstimatedTaxPenaltyAnalysis(params.profile, params.result),
   };
 }
 

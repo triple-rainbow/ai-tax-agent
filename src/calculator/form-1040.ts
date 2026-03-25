@@ -352,7 +352,7 @@ export function calculateForm1040(profile: TaxpayerProfile, deps: Form1040Deps):
   }
 
   if (estimatedTaxPenalty > 0) {
-    items.push(lineItem('1040.line38', estimatedTaxPenalty, 'Estimated tax penalty (Form 2210)', ['form2210.secA.penalty']));
+    items.push(lineItem('1040.line38', estimatedTaxPenalty, 'Estimated tax penalty (Form 2210)', ['form2210.line19']));
   }
 
   return { formId: '1040', lineItems: items };

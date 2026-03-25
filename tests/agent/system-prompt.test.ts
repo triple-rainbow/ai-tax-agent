@@ -63,6 +63,14 @@ describe('buildSystemPrompt', () => {
     expect(p).toContain('Do not assume a refinance automatically falls under the post-December 15, 2017 $750,000 limit');
   });
 
+  it('includes detailed guidance for medical expense questions', () => {
+    const p = buildSystemPrompt('/workspace');
+    expect(p).toContain('copays');
+    expect(p).toContain('not paid from an HSA, FSA, or other pre-tax account');
+    expect(p).toContain('medical expenses help only to the extent they exceed 7.5% of AGI');
+    expect(p).toContain('compute 7.5% of AGI and tell the user the approximate threshold');
+  });
+
   it('includes summary-before-fill and explicit approval phrase', () => {
     const p = buildSystemPrompt('/workspace');
     expect(p).toContain('APPROVE PDF FILL');
@@ -84,8 +92,9 @@ describe('buildSystemPrompt', () => {
 
   it('includes prior-year safe-harbor guidance for estimated tax penalty questions', () => {
     const p = buildSystemPrompt('/workspace');
-    expect(p).toContain('prior-year total tax used for estimated-tax safe harbor');
-    expect(p).toContain('prior-year AGI');
-    expect(p).toContain('prior-year return covered a full 12-month year');
+    expect(p).toContain('estimatedTaxPenaltyAnalysis');
+    expect(p).toContain('needs_estimated_payments');
+    expect(p).toContain('needs_prior_year_info');
+    expect(p).toContain('do not ask prior-year Form 2210 questions');
   });
 });

@@ -169,22 +169,22 @@ const FORM_1040_FILING_STATUS_FIELDS: Record<string, string> = {
 
 const FORM_1040_DEPENDENT_FIRST_NAME_FIELDS = [
   'topmostSubform[0].Page1[0].Table_Dependents[0].Row1[0].f1_31[0]',
-  'topmostSubform[0].Page1[0].Table_Dependents[0].Row2[0].f1_35[0]',
-  'topmostSubform[0].Page1[0].Table_Dependents[0].Row3[0].f1_39[0]',
-  'topmostSubform[0].Page1[0].Table_Dependents[0].Row4[0].f1_43[0]',
+  'topmostSubform[0].Page1[0].Table_Dependents[0].Row1[0].f1_32[0]',
+  'topmostSubform[0].Page1[0].Table_Dependents[0].Row1[0].f1_33[0]',
+  'topmostSubform[0].Page1[0].Table_Dependents[0].Row1[0].f1_34[0]',
 ];
 
 const FORM_1040_DEPENDENT_LAST_NAME_FIELDS = [
-  'topmostSubform[0].Page1[0].Table_Dependents[0].Row1[0].f1_32[0]',
+  'topmostSubform[0].Page1[0].Table_Dependents[0].Row2[0].f1_35[0]',
   'topmostSubform[0].Page1[0].Table_Dependents[0].Row2[0].f1_36[0]',
-  'topmostSubform[0].Page1[0].Table_Dependents[0].Row3[0].f1_40[0]',
-  'topmostSubform[0].Page1[0].Table_Dependents[0].Row4[0].f1_44[0]',
+  'topmostSubform[0].Page1[0].Table_Dependents[0].Row2[0].f1_37[0]',
+  'topmostSubform[0].Page1[0].Table_Dependents[0].Row2[0].f1_38[0]',
 ];
 
 const FORM_1040_DEPENDENT_RELATIONSHIP_FIELDS = [
-  'topmostSubform[0].Page1[0].Table_Dependents[0].Row1[0].f1_34[0]',
-  'topmostSubform[0].Page1[0].Table_Dependents[0].Row2[0].f1_38[0]',
-  'topmostSubform[0].Page1[0].Table_Dependents[0].Row3[0].f1_42[0]',
+  'topmostSubform[0].Page1[0].Table_Dependents[0].Row4[0].f1_43[0]',
+  'topmostSubform[0].Page1[0].Table_Dependents[0].Row4[0].f1_44[0]',
+  'topmostSubform[0].Page1[0].Table_Dependents[0].Row4[0].f1_45[0]',
   'topmostSubform[0].Page1[0].Table_Dependents[0].Row4[0].f1_46[0]',
 ];
 

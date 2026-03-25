@@ -13,6 +13,7 @@ vi.mock('@langchain/langgraph', async () => {
 });
 
 import {
+  buildEstimatedTaxPenaltyAnalysis,
   buildFilingStatus,
   calculateTaxesTool,
   compareDeductionStrategies,
@@ -108,6 +109,7 @@ describe('calculateTaxes', () => {
       awaitingPdfFillApproval: false,
       pdfFillApproved: false,
     });
+    expect(parsed.estimatedTaxPenaltyAnalysis.status).toBe('no_follow_up_needed');
   });
 
   it('compare mode returns deduction recommendation and comparison details', async () => {
@@ -191,6 +193,49 @@ describe('calculateTaxes', () => {
     const schedule1 = result.forms.find((form) => form.formId === 'schedule1');
     expect(schedule1?.lineItems.find((item) => item.line === 'schedule1.line11')?.value).toBe(300);
     expect(schedule1?.lineItems.find((item) => item.line === 'schedule1.line21')?.value).toBe(2500);
+  });
+
+  it('flags that estimated-payment follow-up is needed before prior-year penalty questions', () => {
+    const followUpProfile: TaxpayerProfile = {
+      ...minimalProfile,
+      income: {
+        wages: [{
+          employer: { name: 'Acme', ein: '12-3456789', address: '123 Main' },
+          employee: { name: 'John Doe', address: '456 Oak' },
+          wages: 100000, federalWithheld: 7000,
+          socialSecurityWages: 100000, socialSecurityTax: 6200,
+          medicareWages: 100000, medicareTax: 1450,
+        }],
+        interest: [], dividends: [], selfEmployment: [], capitalGains: [], otherIncome: [],
+      },
+      deductions: { strategy: 'standard' },
+    };
+
+    const result = runCalculation(followUpProfile);
+    const analysis = buildEstimatedTaxPenaltyAnalysis(followUpProfile, result);
+    expect(analysis.status).toBe('needs_estimated_payments');
+  });
+
+  it('flags that prior-year safe-harbor info is needed only after estimated payments are known', () => {
+    const followUpProfile: TaxpayerProfile = {
+      ...minimalProfile,
+      income: {
+        wages: [{
+          employer: { name: 'Acme', ein: '12-3456789', address: '123 Main' },
+          employee: { name: 'John Doe', address: '456 Oak' },
+          wages: 100000, federalWithheld: 7000,
+          socialSecurityWages: 100000, socialSecurityTax: 6200,
+          medicareWages: 100000, medicareTax: 1450,
+        }],
+        interest: [], dividends: [], selfEmployment: [], capitalGains: [], otherIncome: [],
+      },
+      estimatedPayments: { q1: 500, q2: 500, q3: 500, q4: 500, priorYearOverpayment: 0 },
+      deductions: { strategy: 'standard' },
+    };
+
+    const result = runCalculation(followUpProfile);
+    const analysis = buildEstimatedTaxPenaltyAnalysis(followUpProfile, result);
+    expect(analysis.status).toBe('needs_prior_year_info');
   });
 });
 

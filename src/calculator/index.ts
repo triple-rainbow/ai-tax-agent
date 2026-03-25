@@ -456,21 +456,20 @@ export function calculateTaxReturn(profile: TaxpayerProfile): TaxResult {
   logSchedule('Form 8960', form8960);
 
   // Step 24: Form 2210 (Estimated Tax Penalty)
-  const refundableCreditsForPenalty =
-    getLine(preliminaryForm1040, '1040.line27a')
-    + getLine(preliminaryForm1040, '1040.line28')
-    + getLine(preliminaryForm1040, '1040.line29')
-    + getLine(preliminaryForm1040, '1040.line30');
-  const currentYearTaxShownForPenalty = Math.max(0, getLine(preliminaryForm1040, '1040.line24') - refundableCreditsForPenalty);
+  const currentYearTaxAfterCreditsForPenalty = getLine(preliminaryForm1040, '1040.line22');
+  const otherTaxesForPenalty = getLine(preliminaryForm1040, '1040.line23');
+  const otherPaymentsAndRefundableCreditsForPenalty = getLine(preliminaryForm1040, '1040.line32');
   const totalWithheldForPenalty = getLine(preliminaryForm1040, '1040.line25d');
   logDetail('Step 24: Computing Form 2210 (Estimated Tax Penalty)...');
   const form2210 = calculateForm2210(profile, {
-    currentYearTaxShown: currentYearTaxShownForPenalty,
+    currentYearTaxAfterCredits: currentYearTaxAfterCreditsForPenalty,
+    otherTaxes: otherTaxesForPenalty,
+    otherPaymentsAndRefundableCredits: otherPaymentsAndRefundableCreditsForPenalty,
     totalWithheld: totalWithheldForPenalty,
   });
   logSchedule('Form 2210', form2210);
 
-  const estimatedTaxPenalty = getLine(form2210, 'form2210.secA.penalty');
+  const estimatedTaxPenalty = getLine(form2210, 'form2210.line19');
   const form1040 = calculateForm1040(profile, {
     scheduleA,
     scheduleB,
